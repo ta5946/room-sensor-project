@@ -67,7 +67,7 @@ that change on its own. Do not run it blindly in a mixed working tree. [R02]
 
 | File | Its role |
 |---|---|
-| `GIT_START_HERE.md` | Entry point and reading order; works with either edition. |
+| `GIT_START_HERE.md` | Entry point and reading order. |
 | `CONTRIBUTING.md` | Team agreement on small changes, tests, and review. |
 | `docs/git/01_files.md` | This explanation of project boundaries. |
 | `docs/git/02_local_history.md` | Your first local history and safe recovery practice. |
@@ -78,7 +78,6 @@ that change on its own. Do not run it blindly in a mixed working tree. [R02]
 | `docs/git/VALIDATION.md` | What was actually executed while preparing these materials. |
 
 The full reference also adds a short Git pointer to the existing `README.md`.
-The add-on deliberately does not replace that file or any of your Python code.
 
 ## What is deliberately not supplied
 
@@ -90,8 +89,9 @@ There is no `.gitkeep` in `output/`: our program already creates its output
 directories. A fresh clone does not need runtime results. There is no personal
 `.gitconfig` either: set your identity with Git commands on your own machine.
 
-No `pyproject.toml`, `setup.py`, `requirements.txt`, CI YAML, or Git hook is
-required for this step. The program uses the standard library. No licence is
+No `pyproject.toml`, `setup.py`, CI YAML, or Git hook is required for this step.
+The collector uses the standard library; `requirements-dashboard.txt` is only for
+the optional dashboard. No licence is
 selected for you; agree redistribution terms before a public release. No remote
 URL or credentials have been embedded in the files.
 

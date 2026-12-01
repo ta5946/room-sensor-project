@@ -1,182 +1,207 @@
-# Your room-sensor project — completed reference solution
+# Room sensors — data files, simulated sensors and a read-only browser dashboard
 
-> **Git iteration:** start with [GIT_START_HERE.md](GIT_START_HERE.md).
-> This copy adds Git settings and student-facing guides; the Python code is
-> unchanged. No `.git` history or remote is bundled. For your own unfinished
-> project, use the separate Git-files add-on instead of replacing your code.
+**This is the completed solution.** All exercises are implemented: file processing,
+configuration (Extension 1), simulated sensors (generators) and the dashboard.
 
-This is the solved companion to **room_sensor_backbone_annotation_fix**. All tasks
-from the finite-data assignment and Extension 1 are implemented. The small folder
-layout, function names and data contract are retained, so you can compare one
-function at a time with your own work.
-
-This is still a folder of Python modules, **not an installable distribution**.
-There is no `pyproject.toml`, manifest, setup command, pre-initialised Git history, web server,
-browser application, database, asynchronous collector or metaprogramming framework.
-You need only Python's standard library. No `pip install` command is needed.
-
-**Keep your own attempt in a separate folder.** Extract this reference next to it;
-do not overwrite your unfinished work just to try the solution.
-
-## 1. Choose the stage you want to study
-
-Open a terminal inside this extracted folder. Start with the completed finite
-assignment, whose settings are ordinary Python variables:
-
-```bash
-python run_finite.py
-```
-
-Then try the completed configuration extension:
-
-```bash
-python run.py
-```
-
-The second command reads `config/example.json`. You can also choose a file explicitly:
-
-```bash
-python run.py config/example.json
-```
-
-On systems where your interpreter is called `python3`, use that name instead.
-On Windows, `py -3 run.py` selects an installed Python 3 interpreter.
-The `Optional` / `Union` annotation fix is retained. See `COMPATIBILITY.md` for
-exactly which version was executed and which checks were syntax-only.
-
-Both stages use the larger 36-record fixture, select six laboratory temperatures,
-and apply scale 1.02 and offset -0.4. Their selected mean is approximately **21.02 C**.
-Both print a `Calibrated summary:` line followed by a dictionary with count, mean,
-minimum, maximum, median and sample standard deviation. Float display can include
-extra digits; compare numerical values with a tolerance.
-
-The raw laboratory-temperature mean remains **21.0 C**. The source files are not
-changed. The tiny file is still available for hand calculations and small tests.
-
-## 2. Find the results
-
-| Command | New files, created when you run it |
-|---|---|
-| `python run_finite.py` | `output/finite/calibrated.csv`, `calibrated.jsonl`, `summary.json`, `run.log` |
-| `python run.py` | `output/calibrated.csv`, `output/summary.json`, `output/run.log` |
-
-`summary.json` contains the selected result, its identity/unit, the calibration
-settings, the raw-data exploration report, and six **separate raw-series summaries**.
-Those raw summaries have not been calibrated. Do not confuse them with the
-selected calibrated summary near the top of the report.
-
-The configured run always saves processed records as CSV, as specified in X4.
-The JSON Lines writer is exercised by `run_finite.py` and by the tests; input
-format selection does not change the configured output format.
-
-Snapshots replace earlier snapshots. Logs append to earlier messages. A second
-run does not duplicate measurement rows. Stop reading on the first invalid
-measurement; do not quietly analyse only the valid prefix.
-
-## 3. Use the two entry points as successive versions, not two applications
-
-`run_finite.py` shows the first assignment in full:
+The collector (`run.py`) is an ordinary Python program that reads or simulates sensor
+data and saves the results. A second program (`dashboard.py`) displays them in a
+browser. Closing, refreshing or pausing the browser does not stop collection or change
+the sensor sampling interval.
 
 ```text
-visible Python settings
-    -> configure logging
-    -> read and explore raw data
-    -> select one series
-    -> calibrate into new records
-    -> calculate statistics
-    -> save CSV, JSON Lines and summary JSON
+simulated sensors → raw archive → select/calibrate → recent readings → statistics/trends
+                                                           ↓
+                                                      latest.json
+                                                           ↓
+                                                 Streamlit → browser
 ```
 
-`run.py` shows how that same work evolves in Extension 1:
+When it reads a file instead, the collector makes no raw archive and writes
+`summary.latest.json` for the dashboard.
+
+This is a folder of Python modules, **not an installable distribution**: there is no
+`pyproject.toml`, database, JavaScript, API server or background worker framework.
+The collector needs only Python's standard library.
+
+> **Git:** start with [GIT_START_HERE.md](GIT_START_HERE.md).
+> **Working with others:** see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## 1. Process a data file
+
+Open a terminal inside this folder:
+
+```bash
+python run_finite.py               # settings are ordinary Python variables
+python run.py                      # reads config/example.json
+python run.py config/files.json    # the same, but also states "mode": "files"
+```
+
+Use `python3` or `py -3` where that is the name of your interpreter.
+
+Each run uses the 36 sample records in `data/readings.csv`, selects six laboratory
+temperatures, and applies scale 1.02 and offset -0.4. The selected mean is approximately
+**21.02 C**; the raw mean is **21.0 C**. Source files are not changed. Printed values
+can differ slightly in the last digits.
+
+## 2. Collect simulated measurements
+
+```bash
+python run.py config/simulation_quick.json          # ten readings, 0.2 s apart
+python run.py config/simulation_10_readings.json    # ten readings, 5 s apart
+python run.py config/simulation_continuous.json     # several channels, until Ctrl+C
+```
+
+The first reading comes after one full interval, so ten readings at five seconds take
+roughly fifty seconds. Timing depends on the operating system and is not exact. Settings
+are explained in [Configure and run](docs/generators/03_CONFIG_AND_RUNNING.md).
+
+After stopping, use the `Offline analysis:` command printed at the start of the run:
 
 ```text
-load/validate JSON settings once
-    -> resolve paths and prevent collisions
-    -> configure logging
-    -> read and explore raw data
-    -> call the pure process_readings function
-    -> save CSV and summary JSON
+python run.py "<actual-session-directory>/offline_config.json"
 ```
 
-There is deliberately some repetition in the entry points: compare the visible
-steps directly rather than chase a new orchestration framework. Both use the
-same readers, calibration, analysis and storage functions.
+The offline summary uses the entire recording; the live summary uses only the most
+recent readings (`stream.window_size`). They need not match.
 
-## 4. Read the code in this order
+## 3. Open the dashboard
 
-| File | What you should look for |
+Use a **Python 3.11+ environment** for the dashboard:
+
+```bash
+python -m pip install -r requirements-dashboard.txt
+python -m streamlit run dashboard.py --server.address=127.0.0.1
+```
+
+Open the local URL printed by Streamlit (normally http://127.0.0.1:8501). The default
+is the supplied **offline demo** (`data/dashboard_demo.json`), not a running simulation.
+
+To watch a live recording, run this in another terminal inside the same folder:
+
+```bash
+python run.py config/dashboard_live.json
+```
+
+Click **Rescan session folders** and choose the new `output/sessions/.../latest.json`
+entry. The collector also prints a complete dashboard command with an explicit path.
+Stop collection with Ctrl+C. To view results from a file, run `python run.py` and
+select `output/summary.latest.json` after rescanning.
+
+Use a separate virtual environment if you do not want Streamlit in your current one.
+The collector and dashboard can run in different environments and share files.
+
+## 4. Find the results
+
+| Command | Files created when you run it |
 |---|---|
-| `run_finite.py` | The first completed sequence, task I1 |
-| `records.py` | The unchanged common parser and measurement contract |
-| `readers.py` | R1/R2: JSON and JSON Lines alongside the original CSV example |
-| `calibration.py` | C1: copy a record rather than change the raw dictionary |
-| `analysis.py` | E1/S1/S2: exploration and separate physical-series statistics |
-| `storage.py` | W1/W2: finite snapshot writers |
-| `logging_service.py` | L1: console plus append-only file messages |
-| `configuration.py` | X1/X2: exact schema, nested copies, path resolution and safety |
-| `processing.py` | X3: calculations with explicit inputs and no external effects |
-| `run.py` | X4: the configured entry point |
+| `python run_finite.py` | `output/finite/`: `calibrated.csv`, `calibrated.jsonl`, `summary.json`, `run.log` |
+| `python run.py` | `output/`: `calibrated.csv`, `summary.json`, `summary.latest.json`, `run.log` |
+| a simulation config | `output/simulation.log` and a unique `output/sessions/<session>/` |
 
-Each implemented task is labelled `SOLUTION` in its function/docstring.
-`SOLUTIONS.md` walks you through every task and explains why the code is written
-this way. It is addressed to you as the reader, not to a course administrator.
+```text
+<session>/
+    raw.jsonl             All recorded RAW measurements, one object per line
+    session.json          Configuration, timing, counts, and final run status
+    latest.json           Recent selected, calibrated readings with statistics and trends
+    offline_config.json   Ready-to-run config for analysing this archive later
+```
 
-`STUDENT_GUIDE.md` and `EXTENSION_1.md` retain the original assignment wording for
-comparison. Their first-run/stub descriptions refer to the student starter, not
-to this solved copy. `NEXT_STEP.md` still describes a **future** streaming stage;
-an infinite simulator is not a missing solution to this assignment.
+Result files in `output/` are replaced on each run, each simulation gets its own session
+folder, and logs are appended. In `summary.json`, `raw_series_summaries` is not
+calibrated; `summary` is the selected result. Reading a file stops with an error at the
+first invalid measurement.
 
-## 5. Check the solution
+## 5. Read the code
 
-Run every supplied and added check:
+Codes such as R1 or G3 are exercise labels. G labels are explained in the
+[generator guide](docs/generators/01_START_HERE.md), V labels in the
+[dashboard guide](docs/dashboard/START_HERE.md), and the others in the
+[finite-data task map](PROGRESS.md).
+
+| File | Role |
+|---|---|
+| `records.py` | Checks one record and returns it in the standard form. |
+| `readers.py` | CSV, JSON (R1) and JSON Lines (R2) readers. |
+| `calibration.py` | C1: applies scale and offset to a copy of a record. |
+| `analysis.py` | E1/S1/S2: data overview and statistics for each room/sensor/metric series. |
+| `storage.py` | Writers for CSV (W1), JSON Lines (W2) and JSON result files. |
+| `logging_service.py` | L1: console plus append-only file messages. |
+| `configuration.py` | X1/X2: checks file-mode settings, resolves paths and prevents overwriting inputs. |
+| `processing.py` | X3: selects, calibrates and summarises, with no file access or logging. |
+| `run_finite.py` | I1: the file run with its settings written in the Python file. |
+| `run.py` | Chooses the file or simulation mode. |
+| `file_workflow.py` | X4: the file workflow run by `run.py`. |
+| `run_configuration.py` | Loads the configuration, picks the mode and checks simulation settings. |
+| `simulation.py` | G1/G2: simulated sensors that wait between readings. |
+| `streaming.py` | G3/G4/G5: record-by-record reading, selection and windows of recent readings. |
+| `recording.py` | G6: the raw archive and session files. |
+| `run_stream.py` | Runs a simulation: collects, records, processes and publishes results. |
+| `trend_analysis.py` | V1 moving average and V2 timestamp-based linear trend. |
+| `dashboard_support.py` | V3 reads the published JSON and V4 prepares plotting columns. |
+| `dashboard.py` | The Streamlit page; keeps the last valid view if a read fails. |
+| `visualisation_config.py` | Checks the optional `visualisation` settings and fills in defaults. |
+
+## 6. Check the project
 
 ```bash
 python -m unittest discover -s checks -p "*.py" -v
 ```
 
-Expected result for the distributed solution: **76 tests, all passed, zero skipped**.
-The individual groups are 12 original baseline checks, 20 original exercise checks,
-and 44 extra regression/integration checks. The original exercise runner still
-knows how to skip `NotImplementedError`, but the completed functions do not raise it.
-A skip would mean you are no longer running the fully completed reference.
+Expected: **147 tests, all passed, zero skipped** (on Windows the Ctrl+C test is
+skipped). Use `-p "test_visualisation.py"` or `-p "test_generator_extension.py"` to run
+only the dashboard or only the simulation tests, and append `-k V1` (for example) to
+focus on one exercise. A skipped test was not run; it does not count as passed.
 
-Tests use temporary directories and do not overwrite your `data/` or `output/`.
-They include complete command-line runs with CSV, JSON and JSON Lines, disabled
-calibration, an empty selection, wrong configuration, missing/corrupt files,
-path collisions, input preservation, repeat logging and a different working directory.
+The optional browser checks require the dashboard dependencies:
 
-## 6. Try three small changes
+```bash
+python -m unittest discover -s browser_checks -p "test_*.py" -v
+```
 
-First, switch `input.format` to `json` and `input.path` to `../data/readings.json`
-in a copy of the configuration. The selected calculations should stay the same.
+Tests use temporary directories and do not overwrite the project's `data/` or `output/`.
+
+## 7. Find the documentation
+
+The finite, generator and dashboard guides were written while the project was being
+built. Where they call a task unfinished or a future step, they describe that time.
+
+| Topic | Read |
+|---|---|
+| Measurement rules | [Data contract](DATA_CONTRACT.md) |
+| Finite pipeline | [Stage README](docs/finite/README.md) · [Assignment](docs/finite/STUDENT_GUIDE.md) · [Extension 1](docs/finite/EXTENSION_1.md) · [Solutions](docs/finite/SOLUTIONS.md) · [Validation](docs/finite/VALIDATION.md) · [Next step](docs/finite/NEXT_STEP.md) |
+| Generators | [Stage README](docs/generators/README.md) · [Start here](docs/generators/01_START_HERE.md) · [Step by step](docs/generators/02_GENERATORS_STEP_BY_STEP.md) · [Configuration](docs/generators/03_CONFIG_AND_RUNNING.md) · [Recording](docs/generators/04_RECORDING_AND_OFFLINE.md) · [Towards visualisation](docs/generators/05_VISUALISATION_NEXT.md) · [Checklist](docs/generators/06_TASK_CHECKLIST.md) · [Solutions](docs/generators/SOLUTIONS.md) · [Notes sheet](docs/generators/PROGRESS.md) · [Changes](docs/generators/CHANGES.md) · [Validation](docs/generators/VALIDATION.md) · [Next step](docs/generators/NEXT_STEP.md) |
+| Dashboard | [Start here](docs/dashboard/START_HERE.md) · [Solutions](docs/dashboard/SOLUTIONS.md) · [Changes](docs/dashboard/CHANGES.md) · [Checks](docs/dashboard/CHECKS.md) |
+| Git | [Start here](GIT_START_HERE.md) · [Commands](docs/git/COMMANDS.md) · [Contributing](CONTRIBUTING.md) |
+| Status | [Finite-data task map](PROGRESS.md) · [Validation record](VALIDATION.md) · [Compatibility](docs/COMPATIBILITY.md) |
+
+## 8. Try three small changes
+
+First, switch `input.format` to `json` and `input.path` to `../data/readings.json` in a
+copy of `config/example.json` saved in `config/`. The selected calculations should stay
+the same.
 
 Second, set `calibration.enabled` to `false`. The selected mean should become
-21.0 and `calibration_applied` should be false. Coefficients remain required and
-validated even when you do not use them.
+21.0 and `calibration_applied` should be false.
 
-Third, set `selection.room` to a name absent from the data. The command should
-succeed with an empty CSV (header only), count 0, and `null` numerical statistics.
-It must not silently fall back to another sensor.
+Third, set `selection.room` to a name absent from the data in file mode. The command
+should succeed with an empty CSV (header only), count 0, and `null` statistics.
 
 A relative **command-line config path** starts at your terminal's working directory.
 Relative **paths inside that config file** start at the config file's own directory.
-The default config is located beside `run.py`, independently of your working directory.
 
-## 7. Boundaries to keep in mind
+## 9. Boundaries to keep in mind
 
-Everything here processes finite data. A function accepting `Iterable` is not
-automatically suitable for an infinite source. File readers and the pipeline
-retain lists, whole-dataset summaries require an end, and snapshot writers replace
-files. There is no sleeping, background acquisition or hidden live service.
+**Dashboard:** one selected series, two local processes, one writer per session. It is
+not an operating-system service and has no authentication. Keep it bound to localhost.
 
-Path collision checks resolve ordinary aliases and symbolic links. They are
-teaching safeguards, not a security sandbox; hard links and filesystem races are
-not addressed. Writes are not transactional: a failed second write can leave
-one output updated and another old. Logging can also fail if its destination is
-unwritable. These limitations are deliberate later engineering topics.
+**Collection:** simulated sensors produce the next reading only when the program asks
+for it; slow processing can delay readings, and missed time slots are skipped. Display
+history is bounded, but raw archives and logs can grow without limit. Recent readings
+may be lost in a power failure.
 
-The input units are C, %, and hPa. There is no unit conversion, calibration fitting,
-uncertainty propagation, outlier removal, duplicate rejection or timestamp sorting.
-Calibration coefficients apply only to the selected series. Do not reuse a
-laboratory-temperature correction for another station or physical quantity without
-making that a justified, explicit choice.
+**File mode:** loads the whole dataset into memory. Path collision checks are teaching
+safeguards, not a security sandbox. A failed run can leave only some output files updated.
+
+**Data:** input units are C, %, and hPa. There is no unit conversion, calibration
+fitting, uncertainty propagation, outlier removal, duplicate rejection or timestamp
+sorting of input. Calibration coefficients apply only to the selected series.

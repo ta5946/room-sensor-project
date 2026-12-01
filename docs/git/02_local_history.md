@@ -20,8 +20,8 @@ missing, install the distribution for your platform from the official Git
 installation page, then reopen your terminal. [R03, R20]
 
 Use `python3` or `py -3` instead of `python` when that is the interpreter you
-already use. Git does not solve Python-version mismatches. Refer to the project's
-compatibility notes before blaming a failed import on version control.
+already use. Git does not solve Python-version mismatches. Refer to
+`docs/COMPATIBILITY.md` before blaming a failed import on version control.
 
 Run `python run.py` once. In the solved edition also try `python run_finite.py`.
 You should recognise the program's output before adding a new tool around it.
@@ -142,7 +142,8 @@ python -m unittest discover -s checks -p "test_*.py" -v
 python -m unittest discover -s checks -p "*.py" -v
 ```
 
-The complete reference has 76 passing checks with no skips. The original starter
+The complete reference has 147 passing checks with no skips (one is
+skipped on Windows). The original starter
 has 12 baseline checks; optional unfinished-task checks may skip. Never describe
 a skipped exercise as implemented. If you changed the project, your test totals
 may differ: record your actual result.

@@ -40,7 +40,7 @@ python -m unittest discover -s checks -p "*.py" -v
 
 On an unfinished starter, optional exercise checks can skip unimplemented tasks.
 Report those skips; they do not prove that a task works. In the supplied complete
-reference the full suite has 76 passing tests and no skips.
+reference the full suite has 147 passing tests and no skips (one is skipped on Windows).
 
 Also inspect `git diff --check` and `git diff --staged --check`. These spot some
 whitespace problems; neither command replaces your tests or a code review.

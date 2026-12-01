@@ -6,21 +6,12 @@ learn how to share them without copying whole folders between people.
 
 **Start locally. You do not need a GitHub account for your first lesson.**
 
-## Choose the correct download
+## Which folder is this?
 
-**`room_sensor_git_files.zip` is the add-on for your own work.** Copy its contents
-into your existing project, beside `run.py`. Include the two dotfiles,
-`.gitignore` and `.gitattributes`. Merge the `docs` folder; do not replace an
-existing one wholesale. Compare files first if you already have names in common.
-This archive contains no Python solutions and does not replace your README.
-
-**`room_sensor_git_ready.zip` is a complete reference copy.** It contains the
-previously solved project plus these Git materials. Keep it beside your own
-attempt: it includes completed Python exercises. The Python implementation,
-fixtures, tests, and default configuration have not been changed for this step.
-
-Neither archive contains a `.git` directory or a pre-made commit history.
-You create your own history under your own identity. Nothing is uploaded for you.
+This is the complete reference: the solved project, including the generators and
+dashboard, plus these Git materials. Keep it beside your own attempt: it includes
+completed Python exercises. If it already has its own `.git` history (for example
+because you cloned it), skip initialisation and the first-commit recipe.
 
 ## Your first sitting
 
@@ -36,7 +27,7 @@ python --version
 
 The command examples use Git 2.28 or newer. Use the Python interpreter that
 already runs your project; substitute `python3` or `py -3` where needed.
-There are no new Python dependencies to install.
+The collector and its checks have no Python dependencies to install.
 
 Your first milestone is a reviewed local commit, a second small change, and a
 clean working directory. Do not start with remote accounts or merge conflicts.
@@ -57,16 +48,11 @@ The practice sheet explicitly separates the starter from the solved edition.
 
 ## Keep this step small
 
-There is still no package manifest, installation command, CI workflow, automatic
-Git hook, browser, or live sensor service. The existing tests run manually.
-We have not selected a licence, repository owner, remote address, or public
-visibility on your behalf. Confirm those choices with your course team before
+There is still no package manifest, CI workflow or automatic Git hook. The existing
+tests run manually. We have not selected a licence, repository owner, remote
+address, or public visibility on your behalf. Confirm those choices with your course team before
 publishing. Use private sharing for the classroom until publication is agreed.
 
-To add an entry to your own README, use this sentence:
-
-> Start the Git iteration with [GIT_START_HERE.md](GIT_START_HERE.md).
-
-The complete reference already contains this link. Technical references are in
+Technical references are in
 [REFERENCES.md](docs/git/REFERENCES.md); validation and its limits are in
 [VALIDATION.md](docs/git/VALIDATION.md).

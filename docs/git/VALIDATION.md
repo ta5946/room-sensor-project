@@ -1,5 +1,8 @@
 # Validation of the Git teaching iteration
 
+> Recorded before the generators and dashboard were merged in, so the file and test
+> counts below describe the earlier project.
+
 Checked on **4 November 2026** using **Python 3.13.5**, **Git 2.47.3**, and Linux.
 This is a report of executed checks, not a promise of compatibility with every
 Git configuration, operating system, host, or future project modification.
@@ -93,7 +96,7 @@ explicit fixture, but Windows/PowerShell and macOS were not run. Git 2.28 is the
 documented minimum for these examples, not a separately executed runtime here.
 The Python compatibility limits remain those of the prior reference solution.
 
-Root-level `VALIDATION.md` is retained as the earlier application-validation
+`docs/finite/VALIDATION.md` is retained as the earlier application-validation
 record. Its description of the pre-Git stage is historical; this document covers
 the new Git materials. No CI, automatic hooks, packaging, browser, or live sensor
 processing was added in this iteration.

@@ -1,89 +1,62 @@
-# Validation of the completed reference solution
+# Validation — visualisation iteration
 
-This file describes the **solved folder**, not the earlier exercise scaffold.
-Checks were executed using Python **3.13.5 on Linux**. No external Python packages
-are needed by the implementation or its unittest suite.
+Reference: **147 passed; zero skipped.**
 
-## Executed checks
+## Executed
+
+Python **3.13.5 on Linux**. The standard-library suite has **147 tests**: all 118
+previous checks plus 29 new checks. Cases were run in eight isolated batches to
+fit the execution environment; the supplied ordinary unittest command runs the
+same cases sequentially. Per-case output and totals are in
+`validation/visualisation/`.
+
+The reference passed all 147 cases. The student scaffold passed 131 and skipped
+16 tests only because explicit V1–V4 placeholders were reached. A skip is not a
+completed exercise. In the parallel student run, the original Ctrl+C check hit its
+five-second startup deadline once under load. The affected 18-test batch passed
+when rerun alone; neither the test nor application code was changed. The initial
+log is retained in the student archive.
+
+New checks cover moving-average warm-up, irregular-time slopes, undefined trends,
+non-mutation, JSON reading/reloading, invalid/oversized snapshots, aligned plot
+columns, stale/finished/offline status, optional configuration, path collisions,
+and bounded finite-file publication. The original checks cover timed acquisition,
+raw recording of unselected channels, storage failure, Ctrl+C and offline replay.
+
+A separate reference end-to-end run used the supplied real-wait quick configuration:
+**10 raw measurements, 5 points in the final live window, and 10 points in the
+offline snapshot**. Stored analysis exactly matched recalculation from its points.
+Offline reanalysis left the raw archive byte-for-byte unchanged.
+
+All Python files parsed under Python 3.9 grammar. This is a syntax check, not an
+older-interpreter runtime test. Other operating systems were not executed here.
+
+## Browser-runtime boundary — not verified here
+
+**Streamlit was not installed in this environment.** Package installation failed
+because the environment could not retrieve dependencies. Consequently, genuine
+Streamlit rendering, websocket delivery, automatic fragment reruns, and interaction
+in a real browser were **not executed**. No browser screenshot or successful
+Streamlit-version claim is supplied.
+
+The page's Python control flow was exercised with a lightweight API stand-in:
+offline metrics, read-only loading, pause, one-shot refresh, retention after corrupt
+JSON, clearing a previous source, and curve toggles. This is not a substitute for
+a Streamlit/browser test. The source also passed compilation and uses the official
+fragment/line-chart APIs linked in `docs/dashboard/CHANGES.md`.
+
+Four optional **real AppTest** checks are included in `browser_checks/`; all four
+correctly skipped here because Streamlit was unavailable. After installing
+`requirements-dashboard.txt`, run:
 
 ```bash
-python -m unittest discover -s checks -p "*.py" -v
+python -m unittest discover -s browser_checks -p "test_*.py" -v
 ```
 
-**76 tests passed; zero failures, zero errors, zero skips.** These comprise:
+AppTest itself is not a live browser. Follow `docs/dashboard/START_HERE.md` for the final
+manual live check: start collection, open the page, pause/resume the display,
+stop collection, and confirm the final window remains visible.
 
-- 12 original baseline checks, retained unchanged;
-- 20 original exercise checks, retained unchanged and now actually executed;
-- 44 additional solution checks, including complete subprocess executions.
-
-The final ZIP was also extracted into a fresh directory and this complete command
-was rerun against that copy, followed by both entry points. The clean extraction
-was initially free of runtime output and Python bytecode.
-
-The checks cover agreement among the three input formats; malformed documents and
-records; input-location errors; empty data; identity calibration; new dictionaries;
-finite calibration results; actual timestamp comparison; correct sample SD and
-median; grouping by all three identity components; retained units; source iteration
-once; disabled calibration; snapshot replacement; CSV and JSON Lines round trips;
-UTF-8 text; log appending and duplicate-handler prevention; strict configuration
-keys/types/values; nested copy independence; all six pairwise input/output/log
-collisions; protection of the configuration file; and visible nonzero failure exits.
-
-The original module-import check remains green. An added check covers both entry
-points: importing them does not start processing or create output files.
-
-## End-to-end behaviour observed
-
-Both `python run_finite.py` and `python run.py` completed. The default larger input
-contains 36 records across six series. The selected laboratory-temperature series
-contains six records. With scale 1.02 and offset -0.4, the selected summary was:
-
-```text
-count:      6
-mean:       21.02
-minimum:    20.0
-maximum:    22.040000000000003
-median:     21.020000000000003
-sample_sd:  0.7632981069018853
-```
-
-These are floating-point results, not manually rounded expected-output strings.
-With calibration disabled, the selected mean was 21.0 and the recorded calibration
-flag was false. Missing selections produced count 0, null numerical statistics and
-a header-only CSV. No fallback to another series occurred.
-
-The integration suite launched the scripts **outside the project directory**.
-It also exercised a relative command-line config argument, all three configured
-input formats, console-only logging, two consecutive runs, invalid configuration,
-a missing input and the deliberately broken CSV. It compared source-file bytes
-before and after successful runs and checked the saved CSV against its summary.
-
-The standard record parser, five data fixtures, example configuration, data
-contract, generator-preparation note and two original check files are byte-for-byte
-unchanged from `room_sensor_backbone_annotation_fix.zip` (11 retained files).
-The original assignment guides have only a reference-edition notice prepended.
-The previous starter README, progress, compatibility and validation pages were
-replaced with accurate reference-solution versions. No unfinished function remains
-in the implementation modules.
-
-## Compatibility checks and limits
-
-All **13 Python files** parsed under the Python 3.9 grammar setting. Type hints for
-all **25 module-defined functions** resolved under the available Python 3.13.5
-runtime. These are syntax/annotation checks, not execution under Python 3.9.
-
-A Python 3.9 runtime was unavailable, and an attempted download failed at DNS
-resolution. No runtime test on 3.9, Windows or macOS is claimed. The earlier
-Optional/Union fix remains in place; see `COMPATIBILITY.md` for timestamp-format
-cautions on older interpreters.
-
-This is a finite teaching pipeline. Tests are not a proof of every possible input,
-filesystem state or numeric extreme. No real sensor hardware, unbounded stream,
-long-running retention policy, transactional writes, malicious-input sandboxing,
-network access or live browser is implemented or tested. There is deliberately no
-package manifest, Git setup or third-party dependency installation.
-
-Path safeguards cover resolved path equality, not hard-link aliases or filesystem
-races. Disk errors can interrupt a snapshot write or leave only one of the two
-configured outputs updated. The analysis functions assume the documented parsed
-record contract; they do not silently normalise arbitrary units or missing fields.
+`docs/finite/VALIDATION.md`, `docs/generators/VALIDATION.md` and the old
+`validation/test_output.txt` concern
+previous iterations, not additional tests of this dashboard.
