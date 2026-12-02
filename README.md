@@ -92,6 +92,10 @@ The dashboard's **Measurement series** selector switches between channels in a l
 snapshot; collection continues independently. The collector and dashboard can run in
 different environments and share files.
 
+For each channel of a live session, the dashboard also shows the published sensor
+analysis: alerts, anomalies (red points on the chart), the comfort index, a histogram
+and data quality. The offline demo and file results have no such analysis.
+
 ## 4. Find the results
 
 | Command | Files created when you run it |
@@ -149,7 +153,7 @@ Codes such as R1 or G3 are exercise labels. G labels are explained in the
 python -m unittest discover -s checks -p "*.py" -v
 ```
 
-Expected: **147 tests, all passed, zero skipped** (on Windows the Ctrl+C test is
+Expected: **174 tests, all passed, zero skipped** (on Windows the Ctrl+C test is
 skipped). Use `-p "test_visualisation.py"` or `-p "test_generator_extension.py"` to run
 only the dashboard or only the simulation tests, and append `-k V1` (for example) to
 focus on one exercise. A skipped test was not run; it does not count as passed.

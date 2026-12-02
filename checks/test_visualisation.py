@@ -14,7 +14,8 @@ import unittest
 from unittest.mock import patch
 
 from analysis import extended_summary
-from dashboard_support import chart_columns, freshness, read_snapshot, validate_snapshot
+from dashboard_support import (analysis_status, anomaly_column, chart_columns, freshness,
+                               histogram_rows, read_snapshot, validate_snapshot)
 from file_workflow import run_files
 from recording import write_snapshot
 from run_configuration import load_run_config
@@ -221,6 +222,47 @@ class BoundaryChecks(unittest.TestCase):
         data["channels"] = [snapshot(), snapshot()]
         with self.assertRaisesRegex(ValueError, "unique"):
             validate_snapshot(data)
+
+    def test_sensor_analysis_must_align_with_points(self):
+        data = snapshot()
+        data["sensor_analysis"] = {"anomalies": {"flags": [False, False, False]},
+                                   "distribution": {"bin_edges": [10, 13, 16], "counts": [2, 1]}}
+        validate_snapshot(data)
+        data["sensor_analysis"]["anomalies"]["flags"] = [False]
+        with self.assertRaisesRegex(ValueError, "align"): validate_snapshot(data)
+        data["sensor_analysis"]["anomalies"]["flags"] = [False, False, False]
+        data["sensor_analysis"]["distribution"]["bin_edges"] = [10, 16]
+        with self.assertRaisesRegex(ValueError, "bin edge"): validate_snapshot(data)
+
+        # A channel without its own analysis does not inherit the selected one.
+        data["sensor_analysis"]["distribution"]["bin_edges"] = [10, 13, 16]
+        other = snapshot(); other["series"] = {**other["series"], "sensor_id": "s2"}
+        other["points"], other["summary"] = other["points"][:1], extended_summary([10.0])
+        data["channels"] = [deepcopy(data), other]
+        validate_snapshot(data)
+
+    def test_published_anomalies_and_histogram_become_display_rows(self):
+        data = snapshot()
+        data["sensor_analysis"] = {"anomalies": {"flags": [False, True, False]},
+                                   "distribution": {"bin_edges": [10, 13, 16], "counts": [2, 1]}}
+        before = deepcopy(data)
+        self.assertEqual(anomaly_column(data), [None, 12.0, None])
+        self.assertEqual(histogram_rows(data["sensor_analysis"]["distribution"]),
+                         [{"From": 10, "To": 13, "Readings": 2},
+                          {"From": 13, "To": 16, "Readings": 1}])
+        self.assertEqual(data, before)
+
+    def test_analysis_status_reports_alerts_and_anomalies(self):
+        def result(level, anomalies):
+            return {"alerts": None if level is None else {"current_level": level, "low": 18, "high": 26},
+                    "anomalies": {"anomalies": [{}] * anomalies}}
+        self.assertEqual(analysis_status(result("normal", 0), "C"),
+                         [("success", "No alerts and no anomalies in this window.")])
+        self.assertEqual([level for level, _ in analysis_status(result("high", 2), "C")],
+                         ["error", "warning"])
+        self.assertIn("below 18 C", analysis_status(result("low", 0), "C")[0][1])
+        self.assertEqual(analysis_status(result(None, 1), "hPa"),
+                         [("warning", "1 anomaly in this window.")])
 
     def test_fresh_stale_and_clock_skew(self):
         self.assertEqual(freshness(snapshot(), T0 + timedelta(seconds=181))[0], "success")

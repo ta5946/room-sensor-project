@@ -20,7 +20,7 @@ implemented; there are no live exercise stubs in the Python modules.
 | X3: Functional core | `processing.process_readings` | Single source consumption, no mutation, enabled/disabled paths |
 | X4: Configured assembly | `run.py`, `file_workflow.run_files` | All input formats, optional config path and failure exits |
 
-The command `python -m unittest discover -s checks -p "*.py" -v` runs all 147 checks,
+The command `python -m unittest discover -s checks -p "*.py" -v` runs all 174 checks,
 including the 76 for this stage.
 The extra checks are not a claim of exhaustive correctness for all possible input.
 Use `docs/finite/SOLUTIONS.md` for the reasoning and `docs/finite/VALIDATION.md` for

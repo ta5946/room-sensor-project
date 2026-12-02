@@ -142,7 +142,7 @@ python -m unittest discover -s checks -p "test_*.py" -v
 python -m unittest discover -s checks -p "*.py" -v
 ```
 
-The complete reference has 147 passing checks with no skips (one is
+The complete reference has 174 passing checks with no skips (one is
 skipped on Windows). The original starter
 has 12 baseline checks; optional unfinished-task checks may skip. Never describe
 a skipped exercise as implemented. If you changed the project, your test totals

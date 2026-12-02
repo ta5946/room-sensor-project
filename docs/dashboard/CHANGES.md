@@ -39,6 +39,20 @@ A live session still uses `latest.json`. It keeps a bounded window and matching
 statistics for every configured channel; the dashboard selector switches the
 display without restarting the collector. The raw archive remains uncalibrated.
 
+## Sensor analysis on the page (team plan, step 3)
+
+When a snapshot or channel contains `sensor_analysis` (see `docs/analysis/README.md`),
+the page also shows: a status line for alerts and anomalies, a comfort-index card,
+anomalies as red points on the chart, a histogram with an anomalies table, and one
+data-quality line. Sudden changes and the forecast stay in the metadata JSON. The
+offline demo and file snapshots have no `sensor_analysis`, so these parts are hidden.
+
+The page only reads these results; it never calculates them. `dashboard_support.py`
+adds `analysis_status`, `anomaly_column` and `histogram_rows`, and `validate_snapshot`
+checks that the anomaly flags align with the points. The chart now uses Altair
+instead of `st.line_chart`, so its y axis fits the data rather than starting at zero.
+Red is used only for anomalies.
+
 ## Deliberate limits
 
 One writer per session and a shared local filesystem. No HTTP data API,
@@ -54,7 +68,7 @@ or a guarantee for all network filesystems. Browser polling is not a heartbeat.
 ## Official references
 
 - Streamlit fragments: https://docs.streamlit.io/develop/api-reference/execution-flow/st.fragment
-- Line charts: https://docs.streamlit.io/develop/api-reference/charts/st.line_chart
+- Altair charts: https://docs.streamlit.io/develop/api-reference/charts/st.altair_chart
 - Running a page: https://docs.streamlit.io/develop/api-reference/cli/run
 - Python/environment setup: https://docs.streamlit.io/get-started/installation/command-line
 - Optional AppTest: https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest

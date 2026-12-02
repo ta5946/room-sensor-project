@@ -66,6 +66,14 @@ plot. This checks the interface, not whether the publisher's arithmetic is right
                 v = analysis["trend"][name]
                 if v is not None and not finite_number(v):
                     raise ValueError("Invalid linear-trend result.")
+        sensor_analysis = document.get("sensor_analysis")
+        if sensor_analysis is not None:
+            if len(sensor_analysis["anomalies"]["flags"]) != len(points):
+                raise ValueError("Anomaly flags must align with displayed points.")
+            distribution = sensor_analysis["distribution"]
+            counts = distribution["counts"]
+            if len(distribution["bin_edges"]) != (len(counts) + 1 if counts else 0):
+                raise ValueError("A histogram needs one more bin edge than counts.")
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError("Not a dashboard snapshot: required fields are missing or malformed.") from error
     if "channels" in document:
@@ -73,7 +81,9 @@ plot. This checks the interface, not whether the publisher's arithmetic is right
         if not isinstance(channels, list) or not channels:
             raise ValueError("channels must be a non-empty array.")
         identities = set()
-        parent = {key: value for key, value in document.items() if key != "channels"}
+        # A channel never inherits the selected series' sensor_analysis.
+        parent = {key: value for key, value in document.items()
+                  if key not in {"channels", "sensor_analysis"}}
         for channel in channels:
             if not isinstance(channel, dict) or "channels" in channel:
                 raise ValueError("Each channel must be a single-series snapshot.")
@@ -116,6 +126,42 @@ Do not calculate statistics again, change the snapshot, or invent timestamps.
         columns["Moving average"] = list(analysis["moving_average"])
         columns["Linear trend"] = list(analysis["trend"]["fitted_values"])
     return columns
+
+
+def anomaly_column(snapshot: dict) -> list[float | None]:
+    """The measured value at each flagged point and None elsewhere, aligned with points.
+
+The flags come from the published sensor_analysis; nothing is recalculated here.
+"""
+    flags = snapshot["sensor_analysis"]["anomalies"]["flags"]
+    return [point["value"] if flagged else None
+            for point, flagged in zip(snapshot["points"], flags)]
+
+
+def histogram_rows(distribution: dict) -> list[dict]:
+    """One row per published histogram class: its edges and its count."""
+    edges = distribution["bin_edges"]
+    return [{"From": edges[i], "To": edges[i + 1], "Readings": count}
+            for i, count in enumerate(distribution["counts"])]
+
+
+def analysis_status(sensor_analysis: dict, unit: str) -> list[tuple[str, str]]:
+    """Describe alerts and anomalies as (level, message) pairs, like freshness().
+
+Alerts are None for a metric without limits (pressure); then only anomalies count.
+"""
+    messages = []
+    alerts = sensor_analysis.get("alerts")
+    if alerts and alerts["current_level"] == "high":
+        messages.append(("error", f"Too high: the latest value is above {alerts['high']:g} {unit}."))
+    elif alerts and alerts["current_level"] == "low":
+        messages.append(("error", f"Too low: the latest value is below {alerts['low']:g} {unit}."))
+    count = len(sensor_analysis["anomalies"]["anomalies"])
+    if count:
+        messages.append(("warning", f"{count} anomal{'y' if count == 1 else 'ies'} in this window."))
+    if not messages:
+        messages.append(("success", "No alerts and no anomalies in this window."))
+    return messages
 
 
 def freshness(snapshot: dict, now: datetime) -> tuple[str, str]:
