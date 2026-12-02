@@ -18,11 +18,11 @@ group starts from the merged work of the one before.
 
 ## Step 1: Sensors
 
-- [ ] Add a `channels` list to `latest.json` with humidity and the other sensors.
-- [ ] Keep the existing `latest.json` fields, so the current dashboard still works.
+- [x] Add a `channels` list to `latest.json` with humidity and the other sensors.
+- [x] Keep the existing `latest.json` fields, so the current dashboard still works.
 - [ ] Give each sensor its own optional calibration settings.
 - [ ] Add optional drift and spikes to the simulator (off by default), so there are errors to find.
-- [ ] Add tests.
+- [x] Add tests.
 
 Main files: `simulation.py`, `streaming.py`, `run_stream.py`, `run_configuration.py`
 
@@ -32,11 +32,11 @@ Main files: `simulation.py`, `streaming.py`, `run_stream.py`, `run_configuration
 
 For each sensor:
 
-- [ ] Mean, as well as the other summary statistics that already exist.
-- [ ] Distribution: histogram data.
-- [ ] Errors: residual = measured value minus trend. Flag points beyond a threshold.
-- [ ] Add the results to the `channels` list in `latest.json`.
-- [ ] Add tests.
+- [x] Mean, as well as the other summary statistics that already exist.
+- [x] Distribution: histogram data.
+- [x] Errors: residual = measured value minus trend. Flag points beyond a threshold.
+- [x] Add the results to the `channels` list in `latest.json`.
+- [x] Add tests.
 
 Main files: `trend_analysis.py` or a new analysis file, `run_stream.py`
 
@@ -46,10 +46,10 @@ Write the calculations as functions without file access, like those in `trend_an
 
 ## Step 3: Streamlit
 
-- [ ] Show all sensors, with a selector or tabs.
-- [ ] Show the mean, histogram and flagged errors.
-- [ ] Fix the flat chart (its temperature axis starts at 0).
-- [ ] Update the dashboard checks and add tests.
+- [x] Show all sensors, with a selector or tabs.
+- [x] Show the mean, histogram and flagged errors.
+- [x] Fix the flat chart (its temperature axis starts at 0).
+- [x] Update the dashboard checks and add tests.
 
 Main files: `dashboard.py`, `dashboard_support.py`
 
