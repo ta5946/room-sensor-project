@@ -35,7 +35,7 @@
         "sensor_id": "station-02",
         "metric": "temperature",
         "interval_seconds": 12.0,
-        "mean": 23.0,
+        "mean": 26.0,
         "noise_std": 0.3,
         "seed": 45
       }
