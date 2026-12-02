@@ -72,6 +72,7 @@ def run_simulation(config: dict) -> Path:
                                        sensors_by_identity[identity]["interval_seconds"],
                                    "selected_records": channel_counts[identity]}
                                   for identity in identities])
+        document = add_sensor_analysis(document)
         write_snapshot(session / "latest.json", document)
 
     write_snapshot(session / "session.json", metadata)
