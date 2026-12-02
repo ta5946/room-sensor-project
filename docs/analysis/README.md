@@ -12,7 +12,7 @@ clocks, no Streamlit. The collector (`run_stream.py`) calls it every time it pub
 | Field | Contents |
 |---|---|
 | `sensor_analysis` | The analysis of the selected series (`series` / `points`). |
-| `all_series[i].sensor_analysis` | Added automatically when the sensors group publishes `all_series`, one per sensor. Each item needs `series` (with `metric`) and `points`; `expected_interval_seconds` is optional. |
+| `channels[i].sensor_analysis` | Added automatically for every item in `channels`, one per sensor. Each item needs `series` (with `metric`) and `points`; `expected_interval_seconds` is optional. |
 
 All values use the series' own unit (C for temperature, % for humidity). Times are ISO
 8601 in UTC, exactly as in `points`. `null` means "not available", never zero.

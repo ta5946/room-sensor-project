@@ -249,7 +249,7 @@ def add_sensor_analysis(document: dict, **options) -> dict:
     """Return a copy of a latest.json document with a "sensor_analysis" field.
 
 The selected series ("series"/"points") is always analysed. When the sensors group
-adds "all_series" (items with "series" and "points"), each item gets its own
+adds "channels" (items with "series" and "points"), each item gets its own
 "sensor_analysis" too. Existing fields are kept, so the current dashboard works.
 """
     result = document.copy()
@@ -257,13 +257,13 @@ adds "all_series" (items with "series" and "points"), each item gets its own
     result["sensor_analysis"] = analyse_series(
         document["points"], document["series"]["metric"],
         expected_interval_seconds=interval, **options)
-    if isinstance(document.get("all_series"), list):
+    if isinstance(document.get("channels"), list):
         analysed = []
-        for item in document["all_series"]:
+        for item in document["channels"]:
             copy = dict(item)
             copy["sensor_analysis"] = analyse_series(
                 item["points"], item["series"]["metric"],
                 expected_interval_seconds=item.get("expected_interval_seconds"), **options)
             analysed.append(copy)
-        result["all_series"] = analysed
+        result["channels"] = analysed
     return result

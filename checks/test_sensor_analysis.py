@@ -163,14 +163,14 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(result["sensor_analysis"]["metric"], "temperature")
         self.assertEqual(result["points"], original["points"])
 
-    def test_all_series_items_are_analysed(self):
+    def test_channel_items_are_analysed(self):
         document = self.snapshot()
-        document["all_series"] = [
+        document["channels"] = [
             {"series": {"metric": "humidity", "unit": "%"}, "points": series([45.0, 75.0])}]
         result = add_sensor_analysis(document)
-        humidity = result["all_series"][0]["sensor_analysis"]
+        humidity = result["channels"][0]["sensor_analysis"]
         self.assertEqual(humidity["alerts"]["current_level"], "high")
-        self.assertNotIn("sensor_analysis", document["all_series"][0])
+        self.assertNotIn("sensor_analysis", document["channels"][0])
 
     def test_dashboard_still_accepts_the_document(self):
         from dashboard_support import validate_snapshot
@@ -202,6 +202,33 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(analysis["statistics"]["count"], len(latest["points"]))
         self.assertEqual(analysis["statistics"], latest["summary"])
         self.assertIn(analysis["comfort"]["state"], {"cold", "comfortable", "warm"})
+
+    def test_simulation_analyses_every_sensor_in_channels(self):
+        """Each published sensor carries its own analysis, not the selected one's."""
+        from contextlib import redirect_stdout
+        import io
+        from run_configuration import load_run_config
+        from run_stream import run_simulation
+        root = Path(__file__).resolve().parents[1]
+        config = json.loads((root / "config" / "simulation_quick.json").read_text(encoding="utf-8"))
+        temperature = config["simulation"]["sensors"][0]
+        temperature["interval_seconds"] = 0.02
+        config["simulation"]["sensors"].append(
+            dict(temperature, metric="humidity", mean=45.0, noise_std=1.0, seed=43))
+        config["recording"]["directory"] = "sessions"
+        config["logging"]["path"] = "simulation.log"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "test.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                session = run_simulation(load_run_config(path))
+            latest = json.loads((session / "latest.json").read_text(encoding="utf-8"))
+        items = {item["series"]["metric"]: item for item in latest["channels"]}
+        self.assertEqual(set(items), {"temperature", "humidity"})
+        for metric, item in items.items():
+            self.assertEqual(item["sensor_analysis"]["metric"], metric)
+            self.assertEqual(item["sensor_analysis"]["statistics"], item["summary"])
+        self.assertEqual(latest["sensor_analysis"], items["temperature"]["sensor_analysis"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,7 @@ group starts from the merged work of the one before.
 
 ## Step 1: Sensors
 
-- [ ] Add an `all_series` list to `latest.json` with humidity and the other sensors.
+- [ ] Add a `channels` list to `latest.json` with humidity and the other sensors.
 - [ ] Keep the existing `latest.json` fields, so the current dashboard still works.
 - [ ] Give each sensor its own optional calibration settings.
 - [ ] Add optional drift and spikes to the simulator (off by default), so there are errors to find.
@@ -35,7 +35,7 @@ For each sensor:
 - [ ] Mean, as well as the other summary statistics that already exist.
 - [ ] Distribution: histogram data.
 - [ ] Errors: residual = measured value minus trend. Flag points beyond a threshold.
-- [ ] Add the results to the `all_series` list in `latest.json`.
+- [ ] Add the results to the `channels` list in `latest.json`.
 - [ ] Add tests.
 
 Main files: `trend_analysis.py` or a new analysis file, `run_stream.py`
