@@ -206,6 +206,22 @@ class BoundaryChecks(unittest.TestCase):
                                       "slope_per_minute": 2, "value_at_start": 10}}
         with self.assertRaisesRegex(ValueError, "align"): validate_snapshot(data)
 
+    def test_multi_channel_snapshots_are_validated_independently(self):
+        data = snapshot()
+        second = deepcopy(snapshot())
+        second["series"] = {"room": "office", "sensor_id": "s2",
+                            "metric": "temperature", "unit": "C"}
+        data["channels"] = [snapshot(), second]
+        validate_snapshot(data)
+
+        data["channels"][1]["summary"]["count"] = 99
+        with self.assertRaisesRegex(ValueError, "Summary count"):
+            validate_snapshot(data)
+
+        data["channels"] = [snapshot(), snapshot()]
+        with self.assertRaisesRegex(ValueError, "unique"):
+            validate_snapshot(data)
+
     def test_fresh_stale_and_clock_skew(self):
         self.assertEqual(freshness(snapshot(), T0 + timedelta(seconds=181))[0], "success")
         self.assertEqual(freshness(snapshot(), T0 + timedelta(seconds=196))[0], "warning")

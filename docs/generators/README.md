@@ -8,8 +8,8 @@ it with a web application. You still run ordinary Python files from a folder.
 
 You will now process measurements that arrive over time rather than as a complete
 list. You can choose a file or simulated sensors in JSON. The simulator records
-every acquired measurement for offline analysis, while a small rolling window
-prepares the selected series for a later visualisation step.
+every acquired measurement for offline analysis and maintains a bounded live
+window for every configured series.
 
 No installation, third-party dependencies, packaging manifest, Git setup, browser
 server, threads, or asynchronous framework is needed. The syntax target remains
@@ -59,10 +59,10 @@ previous record contract. A station can have several channels with different
 intervals. `max_readings: null` runs without a count limit; a positive integer
 limits the TOTAL raw records across all channels, before selection.
 
-`selection` still identifies one series. Its `calibration` applies only to that
-series. All raw readings, including unselected humidity/pressure/other rooms, are
-archived before any calibration. `stream.window_size` bounds the number of
-selected observations retained for the live summary.
+`selection` identifies the dashboard's initial series. The dashboard can switch
+to any configured series while the run continues. `calibration` is applied
+independently to each series; all raw readings are archived before calibration.
+`stream.window_size` bounds the observations retained per series in the live view.
 
 ## What a run creates
 
@@ -72,7 +72,7 @@ Each simulation prints a unique directory under `output/sessions/`:
 <unique-session>/
     raw.jsonl             All recorded RAW measurements, one object per line
     session.json          Configuration, timing, counts, and final run status
-    latest.json           Selected, calibrated rolling window and its statistics
+    latest.json           Bounded calibrated windows and statistics for all series
     offline_config.json   Ready-to-run config for analysing this archive later
 ```
 

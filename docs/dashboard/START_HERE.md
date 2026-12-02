@@ -7,12 +7,12 @@
 You are adding a **reader of results**, not another sensor collector:
 
 ```text
-collector → raw.jsonl + latest.json → dashboard → browser
+collector → raw.jsonl + per-channel latest.json → dashboard → browser
 ```
 
-The collector records every raw measurement, then selects and calibrates one
-series. It calculates statistics and trends from a bounded window and publishes
-one complete JSON snapshot. The dashboard only reads that snapshot. Never start
+The collector records every raw measurement and publishes a bounded window,
+statistics and trends for every configured series. The dashboard only reads
+that snapshot; its series selector does not interrupt collection. Never start
 a generator inside dashboard code: interface reruns must not acquire new data.
 
 All earlier tasks are solved. In the student folder, only V1–V4 are unfinished.
@@ -53,9 +53,10 @@ python run.py config/dashboard_live.json
 ```
 
 Click **Rescan session folders** and select the new session's `latest.json`.
-A one-second browser refresh does not create a measurement. Pause display
-updates, then resume: the archive should have continued growing. Close the
-browser and reopen it; the collector should still be running. Stop it with Ctrl+C.
+Use **Measurement series** to switch channels while the run continues. A
+one-second browser refresh does not create a measurement. Pause display updates,
+then resume: the archive should have continued growing. Close the browser and
+reopen it; the collector should still be running. Stop it with Ctrl+C.
 
 ## 4. Adjust the right setting
 

@@ -3,16 +3,18 @@
 This is the effectful outer layer: time, logging and files belong here. Small
 transformations stay in streaming.py. No web server or plot loop is started.
 """
+from collections import deque
 from datetime import datetime, timezone
 from itertools import islice
 import logging
 from pathlib import Path
 import time
 
+from calibration import calibrate_reading
 from recording import append_reading, create_session, serialisable_config, write_snapshot
 from sensor_analysis import add_sensor_analysis
 from simulation import simulate_sensors
-from streaming import build_snapshot, rolling_windows, select_calibrated
+from streaming import build_snapshot
 from trend_analysis import add_trends
 from visualisation_config import DEFAULTS
 
@@ -35,23 +37,41 @@ def run_simulation(config: dict) -> Path:
     metadata = {"started_at": datetime.now(timezone.utc).isoformat(),
                 "config": serialisable_config(config), "status": status,
                 "records_saved": 0, "selected_records": 0}
-    snapshot = build_snapshot([], config["selection"], config["calibration"],
-                              config["stream"]["window_size"])
     view = config.get("visualisation", DEFAULTS)
-    identity = tuple(config["selection"][k] for k in ("room", "sensor_id", "metric"))
-    selected_sensor = next(sensor for sensor in config["simulation"]["sensors"]
-                           if tuple(sensor[k] for k in ("room", "sensor_id", "metric")) == identity)
+    sensors = config["simulation"]["sensors"]
+    keys = ("room", "sensor_id", "metric")
+    selected_identity = tuple(config["selection"][key] for key in keys)
+    window_size = config["stream"]["window_size"]
+    sensors_by_identity = {
+        tuple(sensor[key] for key in keys): sensor for sensor in sensors
+    }
+    identities = [tuple(sensor[key] for key in keys) for sensor in sensors]
+    windows = {}
+    channel_counts = {}
+    channel_documents = {}
+    for identity in identities:
+        sensor = sensors_by_identity[identity]
+        selection = {key: sensor[key] for key in keys}
+        windows[identity] = deque(maxlen=window_size)
+        channel_counts[identity] = 0
+        channel_documents[identity] = add_trends(
+            build_snapshot([], selection, config["calibration"], window_size),
+            view["moving_average_samples"])
 
     def publish():
         """One writer publishes a complete bounded snapshot; no browser is involved."""
-        document = add_trends(snapshot, view["moving_average_samples"])
+        document = channel_documents[selected_identity].copy()
         document.update(schema_version=1, source_mode="simulation", status=status,
                         records_saved=count, selected_records=selected_count,
                         started_at=metadata["started_at"],
                         published_at=datetime.now(timezone.utc).isoformat(),
-                        expected_interval_seconds=selected_sensor["interval_seconds"])
-        # Step 2: statistics, distribution, anomalies, alerts and comfort index.
-        document = add_sensor_analysis(document)
+                        expected_interval_seconds=sensors_by_identity[
+                            selected_identity]["interval_seconds"],
+                        channels=[{**channel_documents[identity],
+                                   "expected_interval_seconds":
+                                       sensors_by_identity[identity]["interval_seconds"],
+                                   "selected_records": channel_counts[identity]}
+                                  for identity in identities])
         write_snapshot(session / "latest.json", document)
 
     write_snapshot(session / "session.json", metadata)
@@ -63,30 +83,30 @@ def run_simulation(config: dict) -> Path:
     try:
         # Exclusive creation protects an existing archive; this handle stays open.
         with raw_path.open("x", encoding="utf-8", newline="\n") as output:
-            def record_incoming():
-                """A deliberate side-effecting generator: record, then pass through."""
-                nonlocal count
-                for raw in incoming:
-                    append_reading(output, raw, config["recording"]["fsync"])
-                    count += 1
-                    # DEBUG is optional; raw.jsonl is the data, not this text log.
-                    LOGGER.debug("Recorded %s / %s / %s", raw["room"],
-                                 raw["sensor_id"], raw["metric"])
-                    yield raw
-
-            # The raw archive is UPSTREAM of selection: other sensors are not lost.
-            selected = select_calibrated(record_incoming(), config["selection"],
-                                         config["calibration"])
-            windows = rolling_windows(selected, config["stream"]["window_size"])
-            for window in windows:
-                selected_count += 1
-                snapshot = build_snapshot(window, config["selection"], config["calibration"],
-                                          config["stream"]["window_size"])
+            for raw in incoming:
+                append_reading(output, raw, config["recording"]["fsync"])
+                count += 1
+                LOGGER.debug("Recorded %s / %s / %s", raw["room"],
+                             raw["sensor_id"], raw["metric"])
+                identity = tuple(raw[key] for key in keys)
+                corrected = (calibrate_reading(raw, config["calibration"]["scale"],
+                                               config["calibration"]["offset"])
+                             if config["calibration"]["enabled"] else raw.copy())
+                windows[identity].append(corrected)
+                channel_counts[identity] += 1
+                channel_documents[identity] = add_trends(
+                    build_snapshot(list(windows[identity]),
+                                   {key: raw[key] for key in keys},
+                                   config["calibration"], window_size),
+                    view["moving_average_samples"])
+                if identity == selected_identity:
+                    selected_count += 1
                 publish()
-                last = window[-1]
+                current = channel_documents[identity]
+                last = corrected
                 print(f'{last["time"]} | {last["metric"]}={last["value"]:.3f} '
-                      f'{last["unit"]} | window n={len(window)} '
-                      f'mean={snapshot["summary"]["mean"]:.3f}', flush=True)
+                      f'{last["unit"]} | window n={current["summary"]["count"]} '
+                      f'mean={current["summary"]["mean"]:.3f}', flush=True)
         status = "completed"  # The finite prefix was exhausted normally.
     except KeyboardInterrupt:
         status = "interrupted"

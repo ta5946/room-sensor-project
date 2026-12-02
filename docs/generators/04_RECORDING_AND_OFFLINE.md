@@ -22,11 +22,11 @@ final metadata. After an abrupt process kill, its status/counts may still be the
 startup values. In that case the completed raw lines are the evidence of what was
 recorded, not an assumed successful shutdown.
 
-`latest.json` contains only the selected rolling window and its matching
-statistics. It is replaced, not appended to. Treat it as a convenient view of
-recent state, never as the measurement archive. Its running counts are those at
-the latest selected update, so unselected arrivals can make those counts lag until
-the next selected update or shutdown.
+`latest.json` contains a bounded rolling window and matching statistics for every
+configured channel. It is replaced, not appended to. Treat it as a convenient
+view of recent state, never as the measurement archive. The dashboard can switch
+channels without changing acquisition. Top-level counts describe the configured
+initial selection; each channel entry has its own `selected_records` count.
 
 `offline_config.json` is a finite-file configuration written for this particular
 raw archive. You can copy it, change the selected series or calibration, and rerun
@@ -61,19 +61,15 @@ https://docs.python.org/3.13/library/os.html#os.fsync .
 
 ## Keep the archive upstream of selection
 
-Find `record_incoming` in `run_stream.py`. It performs a deliberate side effect:
-it writes a raw record, increments the saved-record count, and then yields that
-same raw record to the next stage. It does not calibrate or filter it.
+In `run_stream.py`, each incoming reading is first written uncalibrated to the raw
+archive. The collector then updates only that reading's channel window, applying
+the configured correction to a copy, and republishes the bounded multi-channel
+snapshot. The archive therefore retains all original values for later analysis.
 
-Selection follows recording. Calibration follows selection. This order gives you
-all the raw data while preserving the previous rule that one series' calibration
-must not be applied to another. G4 copies a record before changing its value,
-preventing a later correction from modifying the raw dictionary unexpectedly.
-
-Do not create two separate consumers of the same generator, one for saving and
-one for analysis. They would compete for successive observations rather than
-receive identical copies of an independent dataset. Here there is one explicit
-path through the source: record, then process, then publish the bounded snapshot.
+There is one consumer of the sensor generator. Do not create separate consumers
+for archiving and display; they would compete for successive observations rather
+than receive identical copies. The collector records each reading once and then
+routes it to that channel's live state.
 
 ## Reanalyse your completed recording
 

@@ -68,6 +68,22 @@ plot. This checks the interface, not whether the publisher's arithmetic is right
                     raise ValueError("Invalid linear-trend result.")
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError("Not a dashboard snapshot: required fields are missing or malformed.") from error
+    if "channels" in document:
+        channels = document["channels"]
+        if not isinstance(channels, list) or not channels:
+            raise ValueError("channels must be a non-empty array.")
+        identities = set()
+        parent = {key: value for key, value in document.items() if key != "channels"}
+        for channel in channels:
+            if not isinstance(channel, dict) or "channels" in channel:
+                raise ValueError("Each channel must be a single-series snapshot.")
+            merged = {**parent, **channel}
+            validate_snapshot(merged)
+            identity = tuple(merged["series"][key]
+                             for key in ("room", "sensor_id", "metric"))
+            if identity in identities:
+                raise ValueError("Channel identities must be unique.")
+            identities.add(identity)
     return document
 
 

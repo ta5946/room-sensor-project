@@ -52,8 +52,8 @@ Edit a supplied configuration rather than starting from an empty file.
 | `mode` | `"files"` or `"simulation"`. |
 | `simulation.sensors` | Channels with room, sensor ID, metric, interval, mean, noise, and seed. |
 | `simulation.max_readings` | Total raw records across **all** channels; `null` means no count limit. |
-| `selection` / `calibration` | The series to monitor and its correction. |
-| `stream.window_size` | Maximum selected readings retained for the live summary. |
+| `selection` / `calibration` | Initial dashboard series and correction applied to each series. |
+| `stream.window_size` | Maximum readings retained per series in the live summary. |
 
 Use `temperature` (C), `pressure` (hPa), or `humidity` (%).
 The **first reading follows the first interval**: one channel with a 5-second
@@ -84,9 +84,10 @@ of a finished recording; it does not wait between records.
 ## 5. Inspect your result
 
 In the printed session folder, inspect `raw.jsonl` (all raw records), `latest.json`
-(the selected window and matching statistics), and `session.json` (settings and
-run status). Run the **offline-analysis command printed by your program**; it uses
-that session's `offline_config.json`.
+(bounded windows and matching statistics for every channel), and `session.json`
+(settings and run status). Use the dashboard's **Measurement series** selector to
+switch live views. Run the **offline-analysis command printed by your program**;
+it uses that session's `offline_config.json`.
 
 For the quick example, expect **10 archived readings, 5 points in the final live
 window, and 10 selected readings in the offline analysis**. Their means can differ

@@ -9,11 +9,11 @@ browser. Closing, refreshing or pausing the browser does not stop collection or 
 the sensor sampling interval.
 
 ```text
-simulated sensors → raw archive → select/calibrate → recent readings → statistics/trends
-                                                           ↓
-                                                      latest.json
-                                                           ↓
-                                                 Streamlit → browser
+simulated sensors → raw archive → per-channel windows → statistics/trends
+                                           ↓
+                                      latest.json
+                                           ↓
+                             Streamlit → choose a channel
 ```
 
 When it reads a file instead, the collector makes no raw archive and writes
@@ -88,7 +88,9 @@ Stop collection with Ctrl+C. To view results from a file, run `python run.py` an
 select `output/summary.latest.json` after rescanning.
 
 Use a separate virtual environment if you do not want Streamlit in your current one.
-The collector and dashboard can run in different environments and share files.
+The dashboard's **Measurement series** selector switches between channels in a live
+snapshot; collection continues independently. The collector and dashboard can run in
+different environments and share files.
 
 ## 4. Find the results
 
@@ -102,7 +104,7 @@ The collector and dashboard can run in different environments and share files.
 <session>/
     raw.jsonl             All recorded RAW measurements, one object per line
     session.json          Configuration, timing, counts, and final run status
-    latest.json           Recent selected, calibrated readings with statistics and trends
+    latest.json           Recent bounded windows for every channel, with statistics and trends
     offline_config.json   Ready-to-run config for analysing this archive later
 ```
 
@@ -191,8 +193,9 @@ Relative **paths inside that config file** start at the config file's own direct
 
 ## 9. Boundaries to keep in mind
 
-**Dashboard:** one selected series, two local processes, one writer per session. It is
-not an operating-system service and has no authentication. Keep it bound to localhost.
+**Dashboard:** select a channel from the live snapshot while collection continues.
+It uses two local processes and one writer per session; it is not an operating-system
+service and has no authentication. Keep it bound to localhost.
 
 **Collection:** simulated sensors produce the next reading only when the program asks
 for it; slow processing can delay readings, and missed time slots are skipped. Display

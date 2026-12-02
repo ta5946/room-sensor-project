@@ -22,6 +22,7 @@ calibration            the coefficients and enabled flag
 status                 running / completed / interrupted / failed
 records_saved          raw count at this snapshot update
 selected_records       selected count at this snapshot update
+channels               one snapshot entry per configured series
 ```
 
 There are no image bytes or plotting-library objects in this document. A notebook,
@@ -35,20 +36,20 @@ Plot `time` on the horizontal axis, not just point number. Arrival intervals can
 be irregular when the computer is busy. Retain the timezone or convert it
 explicitly for display. Do not assume every gap equals the configured period.
 
-Use the supplied metric and unit in labels. One live snapshot represents exactly
-one `(room, sensor_id, metric)` series. Do not plot humidity and temperature as
-though they were values of the same quantity. Supporting several simultaneous
-views is a separate next-step requirement, not a reason to mix their statistics.
+Use the supplied metric and unit in labels. Each entry in `channels` represents
+exactly one `(room, sensor_id, metric)` series, with its own points, summary,
+analysis, and interval. Do not mix humidity and temperature statistics. The
+dashboard can select a channel while the collector continues running.
 
 An empty `points` array is a legitimate state before the first selected reading.
 An unavailable statistic is JSON `null`, not zero. With one point, sample standard
 deviation is unavailable. Your future visualisation should show these conditions
 honestly instead of drawing invented observations or error bars.
 
-The selected series may update less frequently than other channels. `records_saved`
-in a running snapshot is not a continuously refreshed system-wide counter. The
-latest point's timestamp tells you when the displayed data was acquired. Final
-metadata is refreshed again on clean shutdown.
+Channels may update at different rates. Top-level `records_saved` is the total
+raw count at publication; each channel's `selected_records` is its own count.
+The latest point's timestamp tells you when that channel's data was acquired.
+Final metadata is refreshed again on clean shutdown.
 
 ## Do not make plotting drive measurement frequency
 

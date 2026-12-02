@@ -14,7 +14,7 @@ from dashboard_support import chart_columns, freshness, read_snapshot
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="Room sensors", layout="wide")
 st.title("Room sensor monitor")
-st.caption("Read-only dashboard · one selected measurement series · calculations supplied by the collector")
+st.caption("Read-only dashboard · switch measurement series while collection continues")
 
 # A new session appears after a full rerun. Do not silently switch the chosen run.
 with st.sidebar:
@@ -79,6 +79,24 @@ def display_snapshot():
         st.info("No snapshot loaded yet. Start the collector, or select the offline demo.")
         return
 
+    channels = snapshot.get("channels")
+    if channels:
+        identities = [tuple(channel["series"][key]
+                            for key in ("room", "sensor_id", "metric"))
+                      for channel in channels]
+        initial = tuple(snapshot["series"][key]
+                        for key in ("room", "sensor_id", "metric"))
+        labels = [f"{index + 1}. {' / '.join(identity)}"
+                  for index, identity in enumerate(identities)]
+        selected_label = st.selectbox(
+            "Measurement series",
+            labels,
+            index=identities.index(initial) if initial in identities else 0,
+            key=f"series_selection:{path}")
+        channel = channels[labels.index(selected_label)]
+        snapshot = {key: value for key, value in snapshot.items() if key != "channels"}
+        snapshot.update(channel)
+
     series = snapshot["series"]
     st.subheader(f'{series["room"]} / {series["sensor_id"]} / {series["metric"]}')
     level, message = freshness(snapshot, datetime.now(timezone.utc))
@@ -121,7 +139,8 @@ def display_snapshot():
                f'Selected records: {snapshot.get("selected_records", "unknown")}')
     with st.expander("Window data and snapshot metadata"):
         st.dataframe(columns)
-        st.json({key: value for key, value in snapshot.items() if key not in {"points", "analysis"}})
+        st.json({key: value for key, value in snapshot.items()
+                 if key not in {"points", "analysis", "channels"}})
 
 
 display_snapshot()

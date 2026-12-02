@@ -478,6 +478,23 @@ class IntegrationChecks(unittest.TestCase):
         self.assertEqual(latest['selected_records'],sum(r['metric']=='temperature' for r in rows))
         self.assertEqual(latest['records_saved'],12)
 
+    def test_live_snapshot_contains_switchable_windows_for_every_channel(self):
+        config=example_config();config['simulation']['max_readings']=12
+        config['simulation']['sensors'][0]['interval_seconds']=0.001
+        config['simulation']['sensors'].append(
+            sensor(metric='humidity',mean=45,interval_seconds=0.001))
+        result,_=self.run_config(config);self.assertEqual(result.returncode,0,result.stderr)
+        latest=json.loads((self.session()/'latest.json').read_text())
+        channels=latest['channels']
+        self.assertEqual({channel['series']['metric'] for channel in channels},
+                         {'temperature','humidity'})
+        self.assertTrue(all(channel['summary']['count'] == len(channel['points'])
+                            for channel in channels))
+        self.assertEqual(sum(channel['selected_records'] for channel in channels),12)
+        self.assertEqual(latest['selected_records'],
+                         next(channel['selected_records'] for channel in channels
+                              if channel['series']['metric']=='temperature'))
+
     def test_limit_can_end_before_first_selected_record(self):
         config=example_config();config['simulation']['max_readings']=1
         config['simulation']['sensors'].append(sensor(metric='humidity',mean=45,interval_seconds=0.01))

@@ -3,7 +3,9 @@
 Install requirements-dashboard.txt first. Run from the project folder with:
 python -m unittest discover -s browser_checks -p 'test_*.py' -v
 """
+from copy import deepcopy
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -44,6 +46,30 @@ class DashboardAppTests(unittest.TestCase):
         app.checkbox(key="show_trend").uncheck().run()
         self.assertEqual(len(app.exception), 0)
         self.assertEqual([m.value for m in app.metric], values)
+
+    def test_live_series_selector_switches_channel(self):
+        from dashboard_support import read_snapshot
+        document = read_snapshot(ROOT / "data/dashboard_demo.json")
+        second = deepcopy(document)
+        second["series"] = {"room": "office", "sensor_id": "station-02",
+                            "metric": "temperature", "unit": "C"}
+        document["channels"] = [deepcopy(document), second]
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            app = self.app.run()
+            app.selectbox(key="snapshot_choice").select("Custom path").run()
+            app.text_input(key="snapshot_path").input(str(path)).run()
+            self.assertEqual(len(app.exception), 0)
+            self.assertEqual(app.subheader[0].value,
+                             "laboratory / station-01 / temperature")
+
+            selector_key = f"series_selection:{path.resolve()}"
+            app.selectbox(key=selector_key).select_index(1).run()
+            self.assertEqual(len(app.exception), 0)
+            self.assertEqual(app.subheader[0].value,
+                             "office / station-02 / temperature")
 
     def test_missing_file_is_a_warning_not_a_crash(self):
         app = self.app.run()

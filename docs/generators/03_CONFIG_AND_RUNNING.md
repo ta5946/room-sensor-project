@@ -89,13 +89,14 @@ N observations per station, N selected points, or N simultaneous batches. Zero
 is rejected to avoid an ambiguous special meaning. Use JSON `null` for no count
 limit; Python's `None` is not JSON syntax.
 
-`window_size` is the maximum number of selected records used in a live snapshot.
-A capacity of five does not delete old records from the raw archive. The
-`selection` must match one of your simulated channels; otherwise configuration
-validation stops the run before acquisition.
+`window_size` is the maximum number of records retained for each channel in a
+live snapshot. A capacity of five does not delete old records from the raw
+archive. The `selection` must match one of your simulated channels; it chooses
+the dashboard's initial channel, while the dashboard can switch to any channel
+in the running snapshot.
 
 `calibration` retains the previous scale/offset model. Its coefficients belong to
-the selected series only. The raw archive is written before this transformation,
+each displayed channel. The raw archive is written before this transformation,
 so offline analysis can apply a revised calibration later without trying to undo
 an earlier correction.
 
@@ -119,10 +120,10 @@ The continuous example supplies these channels:
 | laboratory / station-01 | pressure | 10 s |
 | office / station-02 | temperature | 12 s |
 
-They share one scheduler but not a single sampling period. The terminal and live
-snapshot initially select laboratory temperature. All four channels go to the
-raw archive, including events that do not produce a new terminal line. Change the
-selection to another configured channel to monitor it instead.
+They share one scheduler but not a single sampling period. The dashboard initially
+selects laboratory temperature, as configured by `selection`. All four channels
+go to the raw archive and live snapshot; use the dashboard's series selector to
+switch channels without restarting the run.
 
 To add a channel, copy one sensor object and edit its identity, metric, numerical
 model, interval, and seed. Do not edit the scheduler. Keep your new configuration

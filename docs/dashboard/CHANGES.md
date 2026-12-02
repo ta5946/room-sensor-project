@@ -35,15 +35,16 @@ slope in units/minute. `source_mode`, `published_at`, `started_at` (live), and
 last publication, not a continuously updated heartbeat.
 
 A file snapshot is named `<summary stem>.latest.json` beside the full summary.
-A live session still uses `latest.json`. Each plot and its statistics use the same
-selected calibrated points. The raw archive remains before filtering/calibration.
+A live session still uses `latest.json`. It keeps a bounded window and matching
+statistics for every configured channel; the dashboard selector switches the
+display without restarting the collector. The raw archive remains uncalibrated.
 
 ## Deliberate limits
 
-One selected series, not a multi-sensor selector. One writer per session and a
-shared local filesystem. No HTTP data API, authentication, service supervisor,
-production hardening or automatic restart. The collector remains consumer-paced;
-heavy processing can delay sampling. Archives grow; windows stay bounded.
+One writer per session and a shared local filesystem. No HTTP data API,
+authentication, service supervisor, production hardening or automatic restart.
+The collector remains consumer-paced; heavy processing can delay sampling.
+Archives grow; each channel's live window stays bounded.
 
 The finite workflow still loads its file into memory. A dashboard snapshot is
 limited to 8 MiB; do not select an archive. Live-window capacity is your existing
