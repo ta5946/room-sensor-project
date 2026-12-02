@@ -10,6 +10,7 @@ from pathlib import Path
 import time
 
 from recording import append_reading, create_session, serialisable_config, write_snapshot
+from sensor_analysis import add_sensor_analysis
 from simulation import simulate_sensors
 from streaming import build_snapshot, rolling_windows, select_calibrated
 from trend_analysis import add_trends
@@ -49,6 +50,8 @@ def run_simulation(config: dict) -> Path:
                         started_at=metadata["started_at"],
                         published_at=datetime.now(timezone.utc).isoformat(),
                         expected_interval_seconds=selected_sensor["interval_seconds"])
+        # Step 2: statistics, distribution, anomalies, alerts and comfort index.
+        document = add_sensor_analysis(document)
         write_snapshot(session / "latest.json", document)
 
     write_snapshot(session / "session.json", metadata)
