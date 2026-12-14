@@ -1,18 +1,33 @@
 # Sensor data analysis (team plan, step 2)
 
-`sensor_analysis.py` computes the analysis of each sensor series. It follows the same
-rules as `trend_analysis.py`: pure functions, standard library only, no files, no
-clocks, no Streamlit. The collector (`run_stream.py`) calls it every time it publishes
-`latest.json`, so **the dashboard only has to display the results**.
+`sensor_analysis.py` computes the analysis and next-reading prediction for each sensor
+series. Its calculations are pure functions: standard library only, no files, clocks
+or Streamlit. The collector (`run_stream.py`) publishes the latest result and archives
+each ready prediction separately, so **the dashboard only has to display the results**.
 
 ## Where the results are
 
-`latest.json` keeps every field it had before. One field is added:
+`latest.json` keeps every field it had before. It also contains:
 
 | Field | Contents |
 |---|---|
 | `sensor_analysis` | The analysis of the selected series (`series` / `points`). |
 | `channels[i].sensor_analysis` | Added automatically for every item in `channels`, one per sensor. Each item needs `series` (with `metric`) and `points`; `expected_interval_seconds` is optional. |
+| `prediction` | The selected series' latest next-reading prediction. |
+| `channels[i].prediction` | The latest prediction for that channel; predictions never mix sensor series. |
+
+The top-level `prediction` repeats the selected channel's result for convenience.
+Every ready prediction is also appended to that session's `predictions.jsonl`. It
+contains one JSON object per prediction, including the series identity, issue time,
+target time, estimate, sample count and prediction interval. `raw.jsonl` remains
+measurements only. Predictions are issued after a channel receives a new measurement;
+the target is one configured sensor interval after that measurement.
+
+The prediction uses the channel's already-calibrated recent values. `stream.window_size`
+sets the maximum history; at least `min(10, window_size)` samples are needed before
+an estimate is ready. A prediction interval is included after 10 samples. A warm-up
+result has `status: "warming_up"` and a null `value`; it is not appended as a prediction
+record. `session.json` and `latest.json` report `predictions_saved`.
 
 All values use the series' own unit (C for temperature, % for humidity). Times are ISO
 8601 in UTC, exactly as in `points`. `null` means "not available", never zero.
@@ -34,6 +49,21 @@ sensor_analysis
                       largest_gap_seconds, gap_count, completeness_percent
 ```
 
+`prediction` is a separate field, not part of `sensor_analysis`:
+
+```text
+prediction
+├── method            "rolling_mean"
+├── status            "warming_up" or "ready"
+├── issued_at         latest measurement time
+├── target_time       next expected measurement time
+├── horizon_seconds   configured channel interval
+├── sample_count      readings used (up to stream.window_size)
+├── minimum_samples   warm-up threshold
+├── value             mean of the recent readings, or null during warm-up
+└── prediction_interval  approximate 95% range for an individual next reading
+```
+
 - **statistics**: the same numbers as `summary` (window statistics).
 - **distribution**: equal-width classes for a histogram. `counts[i]` is the number of
   values between `bin_edges[i]` and `bin_edges[i+1]`.
@@ -48,6 +78,11 @@ sensor_analysis
   `state` is `"cold"`, `"comfortable"` or `"warm"` for the latest reading.
 - **sudden_changes**: two consecutive readings that differ by more than `max_jump`.
 - **forecast**: the linear trend extended `minutes_ahead` after the last point.
+- **prediction**: the mean of the channel's latest window estimates its next
+  reading. It is recalculated when that channel produces a reading, with a target
+  one configured interval later. After at least 10 samples, the approximate 95%
+  prediction interval is `mean ± 1.96 × sample SD × sqrt(1 + 1/n)`. This assumes
+  roughly independent, normally distributed noise; it is not a guarantee.
 - **data_quality**: missing readings compared with the configured sensor interval. An
   interval longer than 1.5 × the expected one counts as a gap.
 
@@ -74,6 +109,11 @@ To support a new sensor, add one line here. Nothing else has to change.
   with the live settings this gave about 0.1 false anomaly per 60-point window, while
   a +3 C spike was detected every time.
 - The forecast is a straight-line extrapolation for display, not a physical model.
+- The simulated generators add random noise around a configured mean. The rolling
+  mean estimates the expected level; it cannot know the exact next random value.
+  Assess it with a walk-forward comparison against later measurements, separately
+  for each channel. `predictions.jsonl` preserves the issued estimates for that
+  comparison.
 
 ## For the Streamlit page (suggestions)
 

@@ -2,7 +2,8 @@
 
 A new session directory prevents one run replacing another. raw.jsonl contains
 ALL acquired readings BEFORE selection/calibration. latest.json is replaceable
-state, not an archive. Only one process should write a session.
+state, not an archive. predictions.jsonl preserves ready predictions. Only one
+process should write a session.
 """
 from datetime import datetime, timezone
 import json
@@ -20,6 +21,15 @@ With fsync=True, also request filesystem synchronisation. Propagate write errors
 continuing silently would make a monitor appear healthy while losing its archive.
 """
     line = json.dumps(reading, ensure_ascii=False, allow_nan=False) + "\n"
+    stream.write(line)
+    stream.flush()
+    if fsync:
+        os.fsync(stream.fileno())
+
+
+def append_prediction(stream: TextIO, prediction: dict, fsync: bool = False) -> None:
+    """Append one completed prediction as a complete JSON Lines record."""
+    line = json.dumps(prediction, ensure_ascii=False, allow_nan=False) + "\n"
     stream.write(line)
     stream.flush()
     if fsync:

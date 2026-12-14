@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensor_analysis import (add_sensor_analysis, analyse_series, comfort_index,
                              data_quality, detect_anomalies, forecast, histogram,
-                             sudden_change_alerts, threshold_alerts)
+                             predict_next, sudden_change_alerts, threshold_alerts)
 
 START = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -125,6 +125,49 @@ class ForecastAndQualityTests(unittest.TestCase):
         self.assertIsNone(data_quality(points, None)["gap_count"])
 
 
+class PredictionTests(unittest.TestCase):
+    def test_predicts_next_sample_from_recent_mean_and_interval(self):
+        points = series([20.0 + i for i in range(10)], seconds=7)
+        result = predict_next(points, expected_interval_seconds=7)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["value"], 24.5)
+        self.assertEqual(result["issued_at"], points[-1]["time"])
+        self.assertEqual(result["target_time"],
+                         (START + timedelta(seconds=70)).isoformat())
+        self.assertEqual(result["sample_count"], 10)
+        interval = result["prediction_interval"]
+        self.assertEqual(interval["level"], 0.95)
+        self.assertLess(interval["lower"], result["value"])
+        self.assertGreater(interval["upper"], result["value"])
+        json.dumps(result, allow_nan=False)
+
+    def test_warms_up_and_supports_a_window_smaller_than_minimum(self):
+        all_points = series([20.0, 21.0, 22.0, 23.0, 24.0], seconds=1)
+        points = all_points[:4]
+        warming = predict_next(points, 1, window_size=5)
+        self.assertEqual(warming["status"], "warming_up")
+        self.assertIsNone(warming["value"])
+        ready = predict_next(all_points, 1, window_size=5)
+        self.assertEqual(ready["status"], "ready")
+        self.assertEqual(ready["minimum_samples"], 5)
+        self.assertEqual(ready["value"], 22.0)
+        self.assertIsNone(ready["prediction_interval"])
+
+    def test_uses_only_the_configured_recent_window(self):
+        points = series([1000.0] + [10.0] * 9)
+        result = predict_next(points, 1, window_size=3)
+        self.assertEqual(result["sample_count"], 3)
+        self.assertEqual(result["value"], 10.0)
+
+    def test_rejects_invalid_interval_or_window_size(self):
+        for interval in (0, -1, True, float("inf")):
+            with self.subTest(interval=interval), self.assertRaises(ValueError):
+                predict_next([], interval)
+        for size in (0, -1, True, 1.5):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                predict_next([], 1, window_size=size)
+
+
 class AnalyseSeriesTests(unittest.TestCase):
     def test_temperature_has_every_part_and_is_json_ready(self):
         result = analyse_series(series(noisy()), "temperature", expected_interval_seconds=1.0)
@@ -229,6 +272,83 @@ class DocumentTests(unittest.TestCase):
             self.assertEqual(item["sensor_analysis"]["metric"], metric)
             self.assertEqual(item["sensor_analysis"]["statistics"], item["summary"])
         self.assertEqual(latest["sensor_analysis"], items["temperature"]["sensor_analysis"])
+
+    def test_simulation_persists_every_ready_prediction(self):
+        """Each ready prediction is archived and the latest one is published."""
+        from contextlib import redirect_stdout
+        import io
+        from run_configuration import load_run_config
+        from run_stream import run_simulation
+        root = Path(__file__).resolve().parents[1]
+        config = json.loads((root / "config" / "simulation_quick.json").read_text(
+            encoding="utf-8"))
+        config["simulation"]["max_readings"] = 12
+        config["simulation"]["sensors"][0]["interval_seconds"] = 0.01
+        config["stream"]["window_size"] = 12
+        config["recording"]["directory"] = "sessions"
+        config["logging"]["path"] = "simulation.log"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "test.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                session = run_simulation(load_run_config(path))
+            latest = json.loads((session / "latest.json").read_text(encoding="utf-8"))
+            metadata = json.loads((session / "session.json").read_text(encoding="utf-8"))
+            predictions = [json.loads(line) for line in
+                           (session / "predictions.jsonl").read_text(
+                               encoding="utf-8").splitlines()]
+            from dashboard_support import validate_snapshot
+            validate_snapshot(latest)
+        self.assertEqual(len(predictions), 3)
+        self.assertEqual(metadata["predictions_saved"], 3)
+        self.assertEqual(latest["predictions_saved"], 3)
+        self.assertEqual(latest["prediction"]["sample_count"], 12)
+        self.assertEqual(latest["prediction"],
+                         latest["channels"][0]["prediction"])
+        self.assertTrue(all(item["value"] is not None for item in predictions))
+
+    def test_simulation_archives_predictions_for_each_metric(self):
+        """Prediction history is kept separately for temperature, humidity and pressure."""
+        from contextlib import redirect_stdout
+        import io
+        from run_configuration import load_run_config
+        from run_stream import run_simulation
+        root = Path(__file__).resolve().parents[1]
+        config = json.loads((root / "config" / "simulation_quick.json").read_text(
+            encoding="utf-8"))
+        temperature = config["simulation"]["sensors"][0]
+        humidity = dict(temperature, metric="humidity", mean=45.0, noise_std=1.0, seed=43)
+        pressure = dict(temperature, metric="pressure", mean=1013.0, noise_std=0.4, seed=44)
+        config["simulation"]["sensors"].extend([humidity, pressure])
+        config["simulation"]["max_readings"] = 90
+        config["simulation"]["sensors"][0]["interval_seconds"] = 0.001
+        for sensor in config["simulation"]["sensors"][1:]:
+            sensor["interval_seconds"] = 0.001
+        config["stream"]["window_size"] = 12
+        config["recording"]["directory"] = "sessions"
+        config["logging"]["path"] = "simulation.log"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "test.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                session = run_simulation(load_run_config(path))
+            latest = json.loads((session / "latest.json").read_text(encoding="utf-8"))
+            predictions = [json.loads(line) for line in
+                           (session / "predictions.jsonl").read_text(
+                               encoding="utf-8").splitlines()]
+            from dashboard_support import validate_snapshot
+            validate_snapshot(latest)
+        by_metric = {metric: [] for metric in ("temperature", "humidity", "pressure")}
+        for prediction in predictions:
+            by_metric[prediction["series"]["metric"]].append(prediction)
+        self.assertTrue(all(by_metric.values()))
+        self.assertEqual(latest["predictions_saved"], len(predictions))
+        self.assertEqual(
+            {channel["series"]["metric"] for channel in latest["channels"]},
+            set(by_metric),
+        )
+        self.assertTrue(all(channel["prediction"]["value"] is not None
+                            for channel in latest["channels"]))
 
 if __name__ == "__main__":
     unittest.main()

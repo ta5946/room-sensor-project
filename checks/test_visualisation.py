@@ -241,6 +241,26 @@ class BoundaryChecks(unittest.TestCase):
         data["channels"] = [deepcopy(data), other]
         validate_snapshot(data)
 
+    def test_prediction_must_match_its_measurement_window(self):
+        data = snapshot()
+        issued = data["points"][-1]["time"]
+        target = (T0 + timedelta(seconds=185)).isoformat()
+        data["prediction"] = {
+            "method": "rolling_mean", "status": "ready", "issued_at": issued,
+            "target_time": target, "horizon_seconds": 5.0, "sample_count": 3,
+            "minimum_samples": 3, "value": 14.0,
+            "prediction_interval": {"level": 0.95, "lower": 13.0, "upper": 15.0},
+        }
+        validate_snapshot(data)
+
+        data["prediction"]["target_time"] = T0.isoformat()
+        with self.assertRaisesRegex(ValueError, "target time"):
+            validate_snapshot(data)
+        data["prediction"]["target_time"] = target
+        data["prediction"]["prediction_interval"]["lower"] = 15.0
+        with self.assertRaisesRegex(ValueError, "contain"):
+            validate_snapshot(data)
+
     def test_published_anomalies_and_histogram_become_display_rows(self):
         data = snapshot()
         data["sensor_analysis"] = {"anomalies": {"flags": [False, True, False]},

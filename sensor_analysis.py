@@ -4,14 +4,13 @@ Nothing here opens a file, reads a clock, logs or imports Streamlit. Every funct
 receives the already calibrated points of ONE series, as published in latest.json:
 ``[{"time": "<ISO 8601 with timezone>", "value": <float>}, ...]``.
 
-The analysis is generic per metric. Temperature is the only series analysed live
-for now; humidity only needs its limits below (already provisional) once the
-sensors group publishes it. Metrics without limits still get statistics,
-distribution, anomalies, forecast and data quality; limit-based parts are None.
+Analysis and next-reading predictions are calculated per configured series.
+Temperature and humidity have provisional limits; metrics without limits still
+get statistics, distribution, anomalies, forecast and data quality.
 """
 from datetime import timedelta
-from math import isfinite
-from statistics import median, pstdev
+from math import isfinite, sqrt
+from statistics import fmean, median, pstdev, stdev
 
 from analysis import extended_summary
 from trend_analysis import finite_number, instant, linear_trend
@@ -31,6 +30,8 @@ DEFAULT_LIMITS = {
 DEFAULT_THRESHOLD_SD = 3.0      # agreed in docs/TEAM_PLAN.md
 DEFAULT_BINS = 10
 DEFAULT_FORECAST_MINUTES = 1.0  # keep it short: the window covers ~1 minute
+DEFAULT_PREDICTION_WINDOW = 60
+MIN_PREDICTION_SAMPLES = 10
 GAP_FACTOR = 1.5                # an interval > 1.5 x expected counts as a gap
 
 
@@ -186,6 +187,54 @@ later measurements before trusting it. Undefined trend -> value None.
         raise ValueError("Forecast exceeded the finite numerical range.")
     target = times[-1] + timedelta(minutes=minutes_ahead)
     result.update(time=target.isoformat(), value=value)
+    return result
+
+
+def predict_next(points: list[dict], expected_interval_seconds: float, *,
+                 window_size: int = DEFAULT_PREDICTION_WINDOW) -> dict:
+    """Estimate the next reading from a bounded history of one sensor series.
+
+The estimate is the rolling mean. Its interval estimates the range for an
+individual next reading, assuming approximately normal, independent noise.
+"""
+    if not finite_number(expected_interval_seconds) or expected_interval_seconds <= 0:
+        raise ValueError("expected_interval_seconds must be a positive number.")
+    if isinstance(window_size, bool) or not isinstance(window_size, int) or window_size < 1:
+        raise ValueError("window_size must be a positive integer.")
+
+    times, values = _check_points(points)
+    sample_values = values[-window_size:]
+    sample_count = len(sample_values)
+    minimum_samples = min(MIN_PREDICTION_SAMPLES, window_size)
+    issued_at = points[-1]["time"] if points else None
+    target_time = ((times[-1] + timedelta(seconds=expected_interval_seconds)).isoformat()
+                   if times else None)
+    result = {
+        "method": "rolling_mean",
+        "status": "warming_up",
+        "issued_at": issued_at,
+        "target_time": target_time,
+        "horizon_seconds": expected_interval_seconds,
+        "sample_count": sample_count,
+        "minimum_samples": minimum_samples,
+        "value": None,
+        "prediction_interval": None,
+    }
+    if sample_count < minimum_samples:
+        return result
+
+    value = fmean(sample_values)
+    if not isfinite(value):
+        raise ValueError("Prediction exceeded the finite numerical range.")
+    result.update(status="ready", value=value)
+    if sample_count >= MIN_PREDICTION_SAMPLES:
+        margin = 1.96 * stdev(sample_values) * sqrt(1.0 + 1.0 / sample_count)
+        lower, upper = value - margin, value + margin
+        if not all(isfinite(item) for item in (value, lower, upper)):
+            raise ValueError("Prediction exceeded the finite numerical range.")
+        result["prediction_interval"] = {
+            "level": 0.95, "lower": lower, "upper": upper,
+        }
     return result
 
 

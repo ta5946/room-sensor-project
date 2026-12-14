@@ -11,8 +11,9 @@ from pathlib import Path
 import time
 
 from calibration import calibrate_reading
-from recording import append_reading, create_session, serialisable_config, write_snapshot
-from sensor_analysis import add_sensor_analysis
+from recording import (append_prediction, append_reading, create_session,
+                       serialisable_config, write_snapshot)
+from sensor_analysis import add_sensor_analysis, predict_next
 from simulation import simulate_sensors
 from streaming import build_snapshot
 from trend_analysis import add_trends
@@ -25,6 +26,7 @@ def run_simulation(config: dict) -> Path:
     """Run until a count limit or Ctrl+C; archive raw data before processing it."""
     session = create_session(config)
     raw_path = session / "raw.jsonl"
+    prediction_path = session / "predictions.jsonl"
     LOGGER.info("Recording session: %s", session)
     print(f"Session: {session}", flush=True)
     print("First reading arrives after its configured interval. Stop with Ctrl+C.", flush=True)
@@ -36,7 +38,7 @@ def run_simulation(config: dict) -> Path:
     status = "running"
     metadata = {"started_at": datetime.now(timezone.utc).isoformat(),
                 "config": serialisable_config(config), "status": status,
-                "records_saved": 0, "selected_records": 0}
+                "records_saved": 0, "selected_records": 0, "predictions_saved": 0}
     view = config.get("visualisation", DEFAULTS)
     sensors = config["simulation"]["sensors"]
     keys = ("room", "sensor_id", "metric")
@@ -48,21 +50,29 @@ def run_simulation(config: dict) -> Path:
     identities = [tuple(sensor[key] for key in keys) for sensor in sensors]
     windows = {}
     channel_counts = {}
+    channel_prediction_counts = {}
     channel_documents = {}
     for identity in identities:
         sensor = sensors_by_identity[identity]
         selection = {key: sensor[key] for key in keys}
         windows[identity] = deque(maxlen=window_size)
         channel_counts[identity] = 0
-        channel_documents[identity] = add_trends(
+        channel_prediction_counts[identity] = 0
+        initial = add_trends(
             build_snapshot([], selection, config["calibration"], window_size),
             view["moving_average_samples"])
+        channel_documents[identity] = {
+            **initial,
+            "prediction": predict_next([], sensor["interval_seconds"],
+                                       window_size=window_size),
+        }
 
     def publish():
         """One writer publishes a complete bounded snapshot; no browser is involved."""
         document = channel_documents[selected_identity].copy()
         document.update(schema_version=1, source_mode="simulation", status=status,
                         records_saved=count, selected_records=selected_count,
+                        predictions_saved=metadata["predictions_saved"],
                         started_at=metadata["started_at"],
                         published_at=datetime.now(timezone.utc).isoformat(),
                         expected_interval_seconds=sensors_by_identity[
@@ -70,7 +80,8 @@ def run_simulation(config: dict) -> Path:
                         channels=[{**channel_documents[identity],
                                    "expected_interval_seconds":
                                        sensors_by_identity[identity]["interval_seconds"],
-                                   "selected_records": channel_counts[identity]}
+                                   "selected_records": channel_counts[identity],
+                                   "predictions_saved": channel_prediction_counts[identity]}
                                   for identity in identities])
         document = add_sensor_analysis(document)
         write_snapshot(session / "latest.json", document)
@@ -82,8 +93,9 @@ def run_simulation(config: dict) -> Path:
     limit = config["simulation"]["max_readings"]
     incoming = source if limit is None else islice(source, limit)
     try:
-        # Exclusive creation protects an existing archive; this handle stays open.
-        with raw_path.open("x", encoding="utf-8", newline="\n") as output:
+        # Exclusive creation protects existing archives; each handle stays open.
+        with raw_path.open("x", encoding="utf-8", newline="\n") as output, \
+                prediction_path.open("x", encoding="utf-8", newline="\n") as predictions:
             for raw in incoming:
                 append_reading(output, raw, config["recording"]["fsync"])
                 count += 1
@@ -95,11 +107,24 @@ def run_simulation(config: dict) -> Path:
                              if config["calibration"]["enabled"] else raw.copy())
                 windows[identity].append(corrected)
                 channel_counts[identity] += 1
-                channel_documents[identity] = add_trends(
+                channel_document = add_trends(
                     build_snapshot(list(windows[identity]),
                                    {key: raw[key] for key in keys},
                                    config["calibration"], window_size),
                     view["moving_average_samples"])
+                prediction = predict_next(
+                    channel_document["points"],
+                    sensors_by_identity[identity]["interval_seconds"],
+                    window_size=window_size)
+                channel_documents[identity] = {**channel_document,
+                                               "prediction": prediction}
+                if prediction["value"] is not None:
+                    append_prediction(predictions, {
+                        "series": channel_document["series"],
+                        **prediction,
+                    }, config["recording"]["fsync"])
+                    metadata["predictions_saved"] += 1
+                    channel_prediction_counts[identity] += 1
                 if identity == selected_identity:
                     selected_count += 1
                 publish()

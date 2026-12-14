@@ -3,7 +3,7 @@
 This module has no Streamlit dependency and NEVER starts sensor acquisition.
 V3 and V4 are the small reader/presentation exercises. Other helpers are supplied.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
@@ -11,6 +11,57 @@ from records import UNITS
 from trend_analysis import finite_number, instant
 
 MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
+
+
+def _validate_prediction(prediction: dict, points: list[dict]) -> None:
+    """Check that the published next-reading estimate belongs to this window."""
+    if not isinstance(prediction, dict) or prediction.get("method") != "rolling_mean":
+        raise ValueError("Invalid prediction method.")
+    if prediction.get("status") not in {"warming_up", "ready"}:
+        raise ValueError("Invalid prediction status.")
+    sample_count = prediction["sample_count"]
+    minimum_samples = prediction["minimum_samples"]
+    if isinstance(sample_count, bool) or not isinstance(sample_count, int) or sample_count < 0:
+        raise ValueError("Invalid prediction field: sample_count.")
+    if isinstance(minimum_samples, bool) or not isinstance(minimum_samples, int) \
+            or minimum_samples < 1:
+        raise ValueError("Invalid prediction field: minimum_samples.")
+    if prediction["sample_count"] > len(points):
+        raise ValueError("Prediction sample count exceeds the displayed window.")
+    if (prediction["status"] == "ready") != (sample_count >= minimum_samples):
+        raise ValueError("Prediction status does not match its warm-up sample count.")
+    horizon = prediction["horizon_seconds"]
+    if not finite_number(horizon) or horizon <= 0:
+        raise ValueError("Prediction horizon must be positive.")
+    issued_at, target_time = prediction["issued_at"], prediction["target_time"]
+    if points:
+        issued = instant(issued_at)
+        if issued != instant(points[-1]["time"]):
+            raise ValueError("Prediction must start at the latest displayed measurement.")
+        try:
+            expected_target = issued + timedelta(seconds=horizon)
+        except OverflowError as error:
+            raise ValueError("Prediction horizon exceeds the supported timestamp range.") from error
+        if instant(target_time) != expected_target:
+            raise ValueError("Prediction target time does not match its horizon.")
+    elif issued_at is not None or target_time is not None:
+        raise ValueError("An empty window cannot have prediction timestamps.")
+
+    value = prediction["value"]
+    interval = prediction["prediction_interval"]
+    if value is None:
+        if prediction["status"] != "warming_up" or interval is not None:
+            raise ValueError("A missing prediction value must be warming up without an interval.")
+    else:
+        if prediction["status"] != "ready" or not finite_number(value):
+            raise ValueError("A ready prediction must contain a finite value.")
+        if interval is not None:
+            if not isinstance(interval, dict) or interval.get("level") != 0.95:
+                raise ValueError("Invalid prediction interval.")
+            lower, upper = interval["lower"], interval["upper"]
+            if not (finite_number(lower) and finite_number(upper)
+                    and lower <= value <= upper):
+                raise ValueError("Prediction interval must contain its estimate.")
 
 
 def validate_snapshot(document: dict) -> dict:
@@ -52,6 +103,8 @@ plot. This checks the interface, not whether the publisher's arithmetic is right
         interval = document.get("expected_interval_seconds")
         if interval is not None and (not finite_number(interval) or interval <= 0):
             raise ValueError("The expected interval must be positive.")
+        if "prediction" in document:
+            _validate_prediction(document["prediction"], points)
         analysis = document.get("analysis")
         if analysis is not None:
             size = analysis["moving_average_samples"]
@@ -81,9 +134,9 @@ plot. This checks the interface, not whether the publisher's arithmetic is right
         if not isinstance(channels, list) or not channels:
             raise ValueError("channels must be a non-empty array.")
         identities = set()
-        # A channel never inherits the selected series' sensor_analysis.
+        # A channel never inherits the selected series' analysis or prediction.
         parent = {key: value for key, value in document.items()
-                  if key not in {"channels", "sensor_analysis"}}
+                  if key not in {"channels", "sensor_analysis", "prediction"}}
         for channel in channels:
             if not isinstance(channel, dict) or "channels" in channel:
                 raise ValueError("Each channel must be a single-series snapshot.")
