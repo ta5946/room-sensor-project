@@ -53,6 +53,19 @@ checks that the anomaly flags align with the points. The chart now uses Altair
 instead of `st.line_chart`, so its y axis fits the data rather than starting at zero.
 Red is used only for anomalies.
 
+## Predictions on the page
+
+When a snapshot or channel contains `prediction` (see `docs/analysis/README.md`), a
+sixth card shows the next-reading estimate and its approximate 95 % range. Until the
+channel has `minimum_samples` readings (10, or `stream.window_size` if smaller) it
+says "Warming up: n / minimum_samples readings". No range is published while the
+window holds fewer than 10 readings, so then only the estimate is shown. The chart adds the
+estimate as an orange diamond at its target time, with a vertical bar for the range;
+**Show prediction** hides it from the chart only. A channel never inherits the
+selected series' prediction. `dashboard_support.prediction_row` turns the published
+result into one plotting row; nothing is recalculated. The 1-minute trend `forecast`
+still appears only in the metadata JSON.
+
 ## Deliberate limits
 
 One writer per session and a shared local filesystem. No HTTP data API,

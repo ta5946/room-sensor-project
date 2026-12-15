@@ -191,6 +191,22 @@ The flags come from the published sensor_analysis; nothing is recalculated here.
             for point, flagged in zip(snapshot["points"], flags)]
 
 
+def prediction_row(snapshot: dict) -> dict | None:
+    """The published next-reading estimate as one plotting row, or None.
+
+None when the snapshot has no prediction (offline demo, file results) or is still
+warming up. "Lower" and "Upper" are None when no 95 % interval was published.
+Nothing is recalculated here; the target time becomes an aware UTC datetime.
+"""
+    prediction = snapshot.get("prediction")
+    if not prediction or prediction["status"] != "ready":
+        return None
+    interval = prediction["prediction_interval"] or {}
+    return {"Time (UTC)": instant(prediction["target_time"]),
+            "Value": prediction["value"],
+            "Lower": interval.get("lower"), "Upper": interval.get("upper")}
+
+
 def histogram_rows(distribution: dict) -> list[dict]:
     """One row per published histogram class: its edges and its count."""
     edges = distribution["bin_edges"]

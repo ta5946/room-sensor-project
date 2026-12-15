@@ -94,7 +94,9 @@ different environments and share files.
 
 For each channel of a live session, the dashboard also shows the published sensor
 analysis: alerts, anomalies (red points on the chart), the comfort index, a histogram
-and data quality. The offline demo and file results have no such analysis.
+and data quality. It also shows each channel's predicted next reading, with its
+approximate 95 % range, as a card and an orange diamond on the chart. The offline demo
+and file results have no such analysis or prediction.
 
 ## 4. Find the results
 
@@ -153,7 +155,7 @@ Codes such as R1 or G3 are exercise labels. G labels are explained in the
 python -m unittest discover -s checks -p "*.py" -v
 ```
 
-Expected: **174 tests, all passed, zero skipped** (on Windows the Ctrl+C test is
+Expected: **182 tests, all passed, zero skipped** (on Windows the Ctrl+C test is
 skipped). Use `-p "test_visualisation.py"` or `-p "test_generator_extension.py"` to run
 only the dashboard or only the simulation tests, and append `-k V1` (for example) to
 focus on one exercise. A skipped test was not run; it does not count as passed.

@@ -15,7 +15,8 @@ from unittest.mock import patch
 
 from analysis import extended_summary
 from dashboard_support import (analysis_status, anomaly_column, chart_columns, freshness,
-                               histogram_rows, read_snapshot, validate_snapshot)
+                               histogram_rows, prediction_row, read_snapshot,
+                               validate_snapshot)
 from file_workflow import run_files
 from recording import write_snapshot
 from run_configuration import load_run_config
@@ -260,6 +261,35 @@ class BoundaryChecks(unittest.TestCase):
         data["prediction"]["prediction_interval"]["lower"] = 15.0
         with self.assertRaisesRegex(ValueError, "contain"):
             validate_snapshot(data)
+
+    def test_published_prediction_becomes_one_display_row(self):
+        data = snapshot()
+        target = T0 + timedelta(seconds=185)
+        data["prediction"] = {
+            "method": "rolling_mean", "status": "ready",
+            "issued_at": data["points"][-1]["time"], "target_time": target.isoformat(),
+            "horizon_seconds": 5.0, "sample_count": 3, "minimum_samples": 3,
+            "value": 14.0,
+            "prediction_interval": {"level": 0.95, "lower": 13.0, "upper": 15.0},
+        }
+        validate_snapshot(data)
+        before = deepcopy(data)
+        self.assertEqual(prediction_row(data), {"Time (UTC)": target, "Value": 14.0,
+                                                "Lower": 13.0, "Upper": 15.0})
+        self.assertEqual(data, before)
+
+        # Ready with fewer than 10 samples: an estimate, but no published range.
+        data["prediction"]["prediction_interval"] = None
+        validate_snapshot(data)
+        self.assertEqual(prediction_row(data), {"Time (UTC)": target, "Value": 14.0,
+                                                "Lower": None, "Upper": None})
+
+        # Warming up or absent (offline demo, file results): nothing to draw.
+        data["prediction"].update(status="warming_up", value=None, minimum_samples=10)
+        validate_snapshot(data)
+        self.assertIsNone(prediction_row(data))
+        del data["prediction"]
+        self.assertIsNone(prediction_row(data))
 
     def test_published_anomalies_and_histogram_become_display_rows(self):
         data = snapshot()
