@@ -9,8 +9,12 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import time
 from typing import TextIO
 from uuid import uuid4
+
+SNAPSHOT_REPLACE_ATTEMPTS = 5
+SNAPSHOT_RETRY_DELAY_SECONDS = 0.02
 
 
 def append_reading(stream: TextIO, reading: dict, fsync: bool = False) -> None:
@@ -40,13 +44,21 @@ def write_snapshot(path: Path, document: dict) -> None:
     """Replace JSON state via a neighbouring temporary file, not a partial rewrite.
 
 This supports a later reader of latest.json. It is not a database transaction or
-power-failure guarantee. The session has one writer; the temp name is private.
+power-failure guarantee. A short retry handles transient Windows sharing locks
+from concurrent dashboard readers. The session has one writer; the temp name is private.
 """
     text = json.dumps(document, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     temporary = path.with_name(path.name + ".tmp")
     try:
         temporary.write_text(text, encoding="utf-8")
-        temporary.replace(path)
+        for attempt in range(SNAPSHOT_REPLACE_ATTEMPTS):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                if attempt + 1 == SNAPSHOT_REPLACE_ATTEMPTS:
+                    raise
+                time.sleep(SNAPSHOT_RETRY_DELAY_SECONDS * (2 ** attempt))
     finally:
         if temporary.exists():
             temporary.unlink()

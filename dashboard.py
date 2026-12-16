@@ -74,13 +74,43 @@ The prediction is an orange diamond at its target time; a vertical bar shows its
         x = alt.X("Time (UTC):T", title="Recorded time", scale=alt.Scale(padding=12))
     y = alt.Y("Value:Q", title=y_title, scale=alt.Scale(zero=False))
     tooltip = [alt.Tooltip("Time (UTC):T"), alt.Tooltip("Value:Q", format=".3f")]
-    lines = [{"Time (UTC)": time, "Curve": curve, "Value": value}
-             for curve in curves for time, value in zip(times, columns[curve])
-             if value is not None]
-    layers = [alt.Chart(alt.Data(values=lines)).mark_line().encode(
+    layers = []
+    if "Daily minimum" in columns and "Daily maximum" in columns:
+        daily_ranges = [{
+            "Time (UTC)": time,
+            "Minimum": minimum,
+            "Maximum": maximum,
+            "Samples": samples,
+        } for time, minimum, maximum, samples in zip(
+            times, columns["Daily minimum"], columns["Daily maximum"],
+            columns["Daily samples"])]
+        layers.append(alt.Chart(alt.Data(values=daily_ranges)).mark_rule(
+            color="#6baed6", opacity=0.55, strokeWidth=6).encode(
+                x=x,
+                y=alt.Y("Minimum:Q", title=y_title, scale=alt.Scale(zero=False)),
+                y2="Maximum:Q",
+                tooltip=[
+                    alt.Tooltip("Time (UTC):T", title="UTC day"),
+                    alt.Tooltip("Minimum:Q", format=".3f"),
+                    alt.Tooltip("Maximum:Q", format=".3f"),
+                    alt.Tooltip("Samples:Q", title="Readings that day", format="d"),
+                ]))
+    lines = []
+    for curve in curves:
+        for index, (time_value, value) in enumerate(zip(times, columns[curve])):
+            if value is None:
+                continue
+            row = {"Time (UTC)": time_value, "Curve": curve, "Value": value}
+            if "Daily samples" in columns:
+                row["Samples"] = columns["Daily samples"][index]
+            lines.append(row)
+    line_tooltip = ["Curve:N"] + tooltip
+    if "Daily samples" in columns:
+        line_tooltip.append(alt.Tooltip("Samples:Q", title="Readings that day", format="d"))
+    layers.append(alt.Chart(alt.Data(values=lines)).mark_line().encode(
         x=x, y=y, color=alt.Color("Curve:N", title=None, scale=alt.Scale(
             domain=curves, range=[CURVE_COLOURS[curve] for curve in curves])),
-        tooltip=["Curve:N"] + tooltip)]
+        tooltip=line_tooltip))
     flagged = [{"Time (UTC)": time, "Value": value}
                for time, value in zip(times, columns.get("Anomaly", [])) if value is not None]
     if flagged:
@@ -169,6 +199,7 @@ def display_snapshot():
         return
 
     summary, unit = snapshot["summary"], series["unit"]
+    daily_summary = snapshot.get("aggregation", {}).get("period") == "day"
     sensor_analysis = snapshot.get("sensor_analysis")
     if sensor_analysis:
         for level, message in analysis_status(sensor_analysis, unit):
@@ -180,10 +211,15 @@ def display_snapshot():
     prediction = snapshot.get("prediction")
     predicted = prediction_row(snapshot)
     cards = st.columns(6)
-    cards[0].metric(f"Latest [{unit}]", number_text(snapshot["points"][-1]["value"]))
-    cards[1].metric(f"Window mean [{unit}]", number_text(summary["mean"]))
-    cards[2].metric("Points in window", str(summary["count"]))
-    cards[3].metric(f"Trend [{unit}/min]", number_text(slope, 4))
+    cards[0].metric(f"{'Latest daily mean' if daily_summary else 'Latest'} [{unit}]",
+                    number_text(snapshot["points"][-1]["value"]))
+    cards[1].metric(f"{'Mean of daily means' if daily_summary else 'Window mean'} [{unit}]",
+                    number_text(summary["mean"]))
+    cards[2].metric("Days represented" if daily_summary else "Points in window",
+                    str(summary["count"]))
+    trend_value = slope * 1440 if daily_summary and slope is not None else slope
+    trend_unit = "day" if daily_summary else "min"
+    cards[3].metric(f"Trend [{unit}/{trend_unit}]", number_text(trend_value, 4))
     cards[4].metric("Comfort index", "—" if score is None else f"{score:.0f} / 100",
                     help="Share of readings in this window inside the comfortable band.")
     cards[5].metric(f"Next reading [{unit}]", number_text(predicted["Value"] if predicted else None),
@@ -195,7 +231,11 @@ def display_snapshot():
     elif prediction and prediction["status"] == "warming_up":
         cards[5].caption(f'Warming up: {prediction["sample_count"]} / '
                          f'{prediction["minimum_samples"]} readings')
-    st.caption("The slope describes this window; it is not a forecast or a significance test.")
+    if daily_summary:
+        st.caption("Trend is fitted to daily means. Vertical ranges show each day's "
+                   "minimum–maximum; hover for its sample count.")
+    else:
+        st.caption("The slope describes this window; it is not a forecast or a significance test.")
 
     try:
         columns = chart_columns(snapshot)
@@ -215,12 +255,17 @@ def display_snapshot():
         st.caption("Orange diamond: predicted next reading at its expected time; "
                    "the bar is its approximate 95 % range.")
     st.caption("Recorded timestamps determine spacing. Hover for exact values; chart timezone display can depend on your browser.")
+    range_label = "Daily-mean min–max" if daily_summary else "Min–max"
     st.write(f'Median: {number_text(summary["median"])} {unit} · '
-             f'Min–max: {number_text(summary["minimum"])}–{number_text(summary["maximum"])} {unit} · '
+             f'{range_label}: {number_text(summary["minimum"])}–{number_text(summary["maximum"])} {unit} · '
              f'Sample SD: {number_text(summary["sample_sd"])} {unit}')
-    st.caption(f'Last measurement: {snapshot["points"][-1]["time"]} | '
-               f'Raw records at publication: {snapshot.get("records_saved", "unknown")} | '
-               f'Selected records: {snapshot.get("selected_records", "unknown")}')
+    if daily_summary:
+        st.caption(f'Last UTC day: {snapshot["points"][-1]["time"][:10]} | '
+                   f'Readings summarized: {snapshot.get("readings_simulated", "unknown")}')
+    else:
+        st.caption(f'Last measurement: {snapshot["points"][-1]["time"]} | '
+                   f'Raw records at publication: {snapshot.get("records_saved", "unknown")} | '
+                   f'Selected records: {snapshot.get("selected_records", "unknown")}')
     if sensor_analysis:
         left, right = st.columns(2)
         left.markdown("**Distribution**")

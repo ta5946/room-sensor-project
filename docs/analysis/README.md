@@ -109,8 +109,10 @@ To support a new sensor, add one line here. Nothing else has to change.
   with the live settings this gave about 0.1 false anomaly per 60-point window, while
   a +3 C spike was detected every time.
 - The forecast is a straight-line extrapolation for display, not a physical model.
-- The simulated generators add random noise around a configured mean. The rolling
-  mean estimates the expected level; it cannot know the exact next random value.
+- The simulated generators add random noise around a configured mean. Scheduled
+  temperature also follows a seeded room cycle and slow weather variation, which
+  humidity and pressure inherit through their temperature relationship. The
+  rolling mean estimates the recent level; it cannot know the exact next value.
   Assess it with a walk-forward comparison against later measurements, separately
   for each channel. `predictions.jsonl` preserves the issued estimates for that
   comparison.

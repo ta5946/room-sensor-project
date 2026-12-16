@@ -76,12 +76,34 @@ than accepting both period and frequency, so there is no disagreement to resolve
 between two settings. Subsecond periods are allowed; do not expect precise
 high-frequency timing from this teaching application.
 
-`mean` and `noise_std` describe the raw simulated quantity in its own units.
-`noise_std` must be nonnegative. It describes variability, not a calibration
-uncertainty estimate. `seed` must be an integer. Repeating a seed reproduces a
-channel's value sequence; real timestamps are intentionally not reproducible.
-Give different channels different seeds unless identical noise sequences are
-part of your experiment.
+`mean` is the base quantity in its own units; for temperature it is the
+long-term room baseline. `noise_std` is per-reading Gaussian noise and must be
+nonnegative. It describes variability, not a calibration uncertainty estimate.
+`seed` must be an integer. Standalone `sensor_values()` sequences repeat for a
+given seed. Scheduled temperature values also depend on their UTC time-of-day
+and sampling intervals, so reproduce them with the same seeds, schedule, and
+start-time phase. Give different channels different seeds unless identical
+noise sequences are part of your experiment.
+
+Temperature readings are Gaussian around a shared, time-varying room baseline.
+The model adds a 1.2 C daily cycle (warmest around 15:00 UTC) and a smoothly
+interpolated weather offset. That offset uses 0.85 day-to-day persistence and
+0.45 C Gaussian innovations, with a separate seed derived from the room's
+temperature sensor seed. This gives daily means visible variation while keeping
+the configured `mean` as the long-term baseline and `noise_std` as per-reading
+noise. The model is illustrative, not a local weather forecast.
+
+Humidity and pressure in a room use the latest emitted temperature reading from
+that room, with the configured mean as the baseline and their own Gaussian noise
+retained. The teaching relationships are `humidity = humidity_mean - 2 * (temperature -
+temperature_mean) + noise` (percentage points) and
+`pressure = pressure_mean + pressure_mean / (273.15 + temperature_mean) *
+(temperature - temperature_mean) + noise` (hPa); humidity is clipped to
+0–100% and pressure to nonnegative values. Before the room emits its first
+temperature reading, its configured temperature mean is used. A room with
+humidity or pressure must have exactly one temperature channel so the source
+reading is unambiguous. The pressure relationship requires its configured
+temperature mean to be above absolute zero.
 
 `max_readings` is a positive integer or `null`. The integer counts all raw
 observations across all configured channels, before selection. It does not mean
@@ -155,7 +177,9 @@ same operational log as a concurrency experiment in this iteration.
 ## Try three controlled experiments
 
 First, set `noise_std` to zero and disable calibration. Explain why every raw
-value equals the configured mean. Then enable scale 2 and offset 1 and verify
+standalone `sensor_values()` value equals the configured mean. In a scheduled
+simulation, temperature still varies with the room model, and humidity/pressure
+still follow the latest temperature. Then enable scale 2 and offset 1 and verify
 that the live value changes but the raw archive does not.
 
 Second, compare the quick and five-second configurations. They differ in the real

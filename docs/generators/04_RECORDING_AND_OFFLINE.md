@@ -25,8 +25,11 @@ recorded, not an assumed successful shutdown.
 `latest.json` contains a bounded rolling window and matching statistics for every
 configured channel. It is replaced, not appended to. Treat it as a convenient
 view of recent state, never as the measurement archive. The dashboard can switch
-channels without changing acquisition. Top-level counts describe the configured
-initial selection; each channel entry has its own `selected_records` count.
+channels without changing acquisition. On Windows, publishing retries brief
+sharing locks while the dashboard reads this file; a persistent write failure
+is still reported, while completed raw JSONL lines remain available. Top-level
+counts describe the configured initial selection; each channel entry has its
+own `selected_records` count.
 
 `offline_config.json` is a finite-file configuration written for this particular
 raw archive. You can copy it, change the selected series or calibration, and rerun
@@ -93,6 +96,30 @@ The summary includes exploration of all raw series and a selected calibrated
 summary, just as in the earlier solved project. Raw values are calibrated once
 at analysis time. Do not point this input at an already calibrated output while
 leaving calibration enabled unless a second correction is explicitly intended.
+
+## Generate a reusable monthly dashboard summary
+
+`run_monthly.py` runs the configured simulation against virtual time, so a month
+of readings is generated without waiting a month. By default it uses
+`config/dashboard_live.json`, summarizes the most recent 30 complete UTC days,
+and writes `output/monthly_summary.latest.json`. Override the date range or output:
+
+```text
+python run_monthly.py config/dashboard_live.json --days 30 --start-date 2026-01-01
+python run_monthly.py config/dashboard_live.json --days 60 --output output/winter.latest.json
+```
+
+Each channel has one point per UTC day. The point value is the mean of that day's
+calibrated readings; its minimum, maximum, and sample count are retained too.
+The dashboard marks the daily range and shows the count when hovering. Select
+the generated `*.latest.json` from the dashboard's snapshot source list or use
+its custom path.
+
+This mode saves the compact daily summary, not every simulated raw reading.
+It uses the configured sensor seeds, so the same config and date range reproduce
+the same values. The simulation's `max_readings` limit does not apply; `--days`
+sets the virtual run length. Daily buckets are UTC dates, and the end date is
+exclusive.
 
 For ten selected readings and a window size of five, `latest.json` describes five
 points, while the offline summary describes ten. Different means are expected:

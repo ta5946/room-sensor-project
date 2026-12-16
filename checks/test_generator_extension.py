@@ -10,6 +10,7 @@ from functools import wraps
 from itertools import islice
 import io
 import json
+import os
 from pathlib import Path
 import random
 import shutil
@@ -108,6 +109,20 @@ class GeneratorTasks(unittest.TestCase):
         self.assertTrue(all(x >= 0 for x in islice(pressure, 100)))
         humidity.close(); pressure.close()
 
+    def test_room_temperature_varies_over_time_and_repeats_from_its_seed(self):
+        def sample_values():
+            clock = Clock()
+            stream = simulate_sensors(
+                [sensor(interval_seconds=6 * 60 * 60, noise_std=0)],
+                clock=clock, sleep=clock.sleep, now=clock.now)
+            values = [row['value'] for row in islice(stream, 8)]
+            stream.close()
+            return values
+
+        first = sample_values()
+        self.assertGreater(max(first) - min(first), 1.0)
+        self.assertEqual(first, sample_values())
+
     @exercise
     def test_G2_wait_until_and_already_due(self):
         clock = Clock()
@@ -149,6 +164,34 @@ class GeneratorTasks(unittest.TestCase):
                                  (6,'temperature'), (8,'temperature'),
                                  (10,'temperature'), (10,'humidity')])
         stream.close()
+
+    def test_humidity_and_pressure_follow_latest_temperature_in_their_room(self):
+        clock = Clock()
+        laboratory_temperature = sensor(noise_std=0.25, interval_seconds=1)
+        office_temperature = sensor(room='office', sensor_id='station-02',
+                                    mean=30.0, noise_std=0.5, seed=45,
+                                    interval_seconds=1)
+        humidity = sensor(metric='humidity', mean=45.0, noise_std=0.0, seed=43,
+                          interval_seconds=1)
+        pressure = sensor(metric='pressure', mean=1013.0, noise_std=0.0, seed=44,
+                          interval_seconds=1)
+        stream = simulate_sensors(
+            [laboratory_temperature, office_temperature, humidity, pressure],
+            clock=clock, sleep=clock.sleep, now=clock.now)
+        rows = list(islice(stream, 12))
+        stream.close()
+
+        for offset in (0, 4, 8):
+            room_temperature = rows[offset]['value']
+            self.assertEqual(rows[offset]['metric'], 'temperature')
+            self.assertEqual(rows[offset + 1]['room'], 'office')
+            self.assertEqual(rows[offset + 2]['metric'], 'humidity')
+            self.assertAlmostEqual(
+                rows[offset + 2]['value'], 45.0 - 2.0 * (room_temperature - 21.0))
+            self.assertEqual(rows[offset + 3]['metric'], 'pressure')
+            self.assertAlmostEqual(
+                rows[offset + 3]['value'],
+                1013.0 + 1013.0 / (273.15 + 21.0) * (room_temperature - 21.0))
 
     @exercise
     def test_slow_consumer_does_not_create_synthetic_backlog(self):
@@ -320,6 +363,38 @@ class GeneratorTasks(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text()),{'mean':21})
             self.assertFalse(path.with_name('latest.json.tmp').exists())
 
+    def test_snapshot_retries_transient_replace_permission_error(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'latest.json'
+            path.write_text('{"old": true}', encoding='utf-8')
+            replace = os.replace
+            attempts = []
+            def replace_after_one_lock(source, destination):
+                attempts.append(None)
+                if len(attempts) == 1:
+                    raise PermissionError('reader lock')
+                return replace(source, destination)
+
+            with patch('recording.os.replace',
+                       side_effect=replace_after_one_lock) as mocked_replace, \
+                    patch('recording.time.sleep') as wait:
+                write_snapshot(path, {'new': True})
+            self.assertEqual(mocked_replace.call_count, 2)
+            wait.assert_called_once()
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'new': True})
+
+    def test_snapshot_surfaces_persistent_replace_permission_error(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'latest.json'
+            path.write_text('{"old": true}', encoding='utf-8')
+            with patch('recording.os.replace', side_effect=PermissionError('still locked')), \
+                    patch('recording.time.sleep') as wait:
+                with self.assertRaisesRegex(PermissionError, 'still locked'):
+                    write_snapshot(path, {'new': True})
+            self.assertEqual(wait.call_count, 4)
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'old': True})
+            self.assertFalse(path.with_name('latest.json.tmp').exists())
+
 
 class ConfigurationChecks(unittest.TestCase):
     def test_all_supplied_configs(self):
@@ -386,6 +461,24 @@ class ConfigurationChecks(unittest.TestCase):
             config=example_config();config['simulation']['sensors'][0].update(metric=metric,mean=mean)
             config['selection']['metric']=metric
             with self.assertRaises(ValueError):validate_simulation(config)
+
+    def test_dependent_channels_require_one_temperature_in_the_same_room(self):
+        config = example_config()
+        config['simulation']['sensors'].append(
+            sensor(metric='humidity', mean=45.0, seed=43))
+        validate_simulation(config)
+
+        config['simulation']['sensors'][-1]['room'] = 'office'
+        with self.assertRaisesRegex(ValueError, 'needs a temperature channel'):
+            validate_simulation(config)
+
+        config = example_config()
+        config['simulation']['sensors'].extend([
+            sensor(metric='humidity', mean=45.0, seed=43),
+            sensor(metric='temperature', sensor_id='station-02', seed=44),
+        ])
+        with self.assertRaisesRegex(ValueError, 'exactly one temperature channel'):
+            validate_simulation(config)
 
     def test_config_and_log_collision_prevents_writes(self):
         with tempfile.TemporaryDirectory() as temp:

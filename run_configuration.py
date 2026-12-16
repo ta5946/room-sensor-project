@@ -76,6 +76,8 @@ def validate_simulation(config: dict) -> None:
     if not isinstance(sensors, list) or not sensors:
         raise ValueError("simulation.sensors must be a non-empty array.")
     identities = set()
+    temperatures_by_room = {}
+    dependent_metrics_by_room = {}
     for index, sensor in enumerate(sensors):
         label = f"simulation.sensors[{index}]"
         exact_keys(sensor, {"room", "sensor_id", "metric", "interval_seconds",
@@ -99,6 +101,21 @@ def validate_simulation(config: dict) -> None:
         if identity in identities:
             raise ValueError(f"Duplicate sensor series: {identity}")
         identities.add(identity)
+        if sensor["metric"] == "temperature":
+            temperatures_by_room.setdefault(sensor["room"], []).append(sensor)
+        elif sensor["metric"] in {"humidity", "pressure"}:
+            dependent_metrics_by_room.setdefault(sensor["room"], set()).add(sensor["metric"])
+    for room, metrics in dependent_metrics_by_room.items():
+        temperature_channels = temperatures_by_room.get(room, [])
+        if not temperature_channels:
+            raise ValueError(
+                f"Humidity or pressure in room {room!r} needs a temperature channel.")
+        if len(temperature_channels) != 1:
+            raise ValueError(
+                f"Humidity or pressure in room {room!r} needs exactly one temperature channel.")
+        if "pressure" in metrics and temperature_channels[0]["mean"] <= -273.15:
+            raise ValueError(
+                f"Pressure in room {room!r} needs a temperature above absolute zero.")
     selected = tuple(config["selection"][k] for k in ("room", "sensor_id", "metric"))
     if selected not in identities:
         raise ValueError("selection must match a configured simulated series.")

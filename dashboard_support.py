@@ -84,6 +84,18 @@ plot. This checks the interface, not whether the publisher's arithmetic is right
             times.append(instant(point["time"]))
             if not finite_number(point["value"]):
                 raise ValueError("Point values must be finite numbers.")
+            range_fields = {"minimum", "maximum", "sample_count"}
+            present_range_fields = range_fields.intersection(point)
+            if present_range_fields:
+                if present_range_fields != range_fields:
+                    raise ValueError("Daily range points need minimum, maximum and sample_count.")
+                if not finite_number(point["minimum"]) or not finite_number(point["maximum"]):
+                    raise ValueError("Daily range bounds must be finite numbers.")
+                if not point["minimum"] <= point["value"] <= point["maximum"]:
+                    raise ValueError("Daily range bounds must contain the daily mean.")
+                count = point["sample_count"]
+                if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+                    raise ValueError("Daily sample_count must be a positive integer.")
         if times != sorted(times):
             raise ValueError("Snapshot points must be ordered by time.")
         count = summary["count"]
@@ -174,6 +186,13 @@ Do not calculate statistics again, change the snapshot, or invent timestamps.
     points = snapshot["points"]
     columns = {"Time (UTC)": [instant(p["time"]) for p in points],
                "Measurement": [p["value"] for p in points]}
+    if points and all({"minimum", "maximum", "sample_count"} <= point.keys()
+                      for point in points):
+        columns.update({
+            "Daily minimum": [point["minimum"] for point in points],
+            "Daily maximum": [point["maximum"] for point in points],
+            "Daily samples": [point["sample_count"] for point in points],
+        })
     analysis = snapshot.get("analysis")
     if analysis is not None:
         columns["Moving average"] = list(analysis["moving_average"])
