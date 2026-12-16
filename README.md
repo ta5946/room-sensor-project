@@ -64,6 +64,17 @@ python run.py "<actual-session-directory>/offline_config.json"
 The offline summary uses the entire recording; the live summary uses only the most
 recent readings (`stream.window_size`). They need not match.
 
+To simulate a whole month without waiting, use virtual time:
+
+```bash
+python run_monthly.py                               # the last 30 days of config/dashboard_live.json
+```
+
+It takes about half a minute and prints nothing until it finishes. It writes
+`output/monthly_summary.latest.json`: for each channel and UTC day, the mean,
+minimum, maximum and number of readings. Select it in the dashboard's snapshot source
+list. Options are explained in [Recording and offline](docs/generators/04_RECORDING_AND_OFFLINE.md).
+
 ## 3. Open the dashboard
 
 Use a **Python 3.11+ environment** for the dashboard:
@@ -105,6 +116,7 @@ and file results have no such analysis or prediction.
 | `python run_finite.py` | `output/finite/`: `calibrated.csv`, `calibrated.jsonl`, `summary.json`, `run.log` |
 | `python run.py` | `output/`: `calibrated.csv`, `summary.json`, `summary.latest.json`, `run.log` |
 | a simulation config | `output/simulation.log` and a unique `output/sessions/<session>/` |
+| `python run_monthly.py` | `output/monthly_summary.latest.json` |
 
 ```text
 <session>/
@@ -144,6 +156,7 @@ Codes such as R1 or G3 are exercise labels. G labels are explained in the
 | `streaming.py` | G3/G4/G5: record-by-record reading, selection and windows of recent readings. |
 | `recording.py` | G6: the raw archive and session files. |
 | `run_stream.py` | Runs a simulation: collects, records, processes and publishes results. |
+| `run_monthly.py` | Simulates many days in virtual time and saves daily summaries for the dashboard. |
 | `trend_analysis.py` | V1 moving average and V2 timestamp-based linear trend. |
 | `dashboard_support.py` | V3 reads the published JSON and V4 prepares plotting columns. |
 | `dashboard.py` | The Streamlit page; keeps the last valid view if a read fails. |
@@ -155,7 +168,7 @@ Codes such as R1 or G3 are exercise labels. G labels are explained in the
 python -m unittest discover -s checks -p "*.py" -v
 ```
 
-Expected: **182 tests, all passed, zero skipped** (on Windows the Ctrl+C test is
+Expected: **191 tests, all passed, zero skipped** (on Windows the Ctrl+C test is
 skipped). Use `-p "test_visualisation.py"` or `-p "test_generator_extension.py"` to run
 only the dashboard or only the simulation tests, and append `-k V1` (for example) to
 focus on one exercise. A skipped test was not run; it does not count as passed.

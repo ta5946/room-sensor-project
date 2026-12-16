@@ -116,9 +116,10 @@ the generated `*.latest.json` from the dashboard's snapshot source list or use
 its custom path.
 
 This mode saves the compact daily summary, not every simulated raw reading.
-It uses the configured sensor seeds, so the same config and date range reproduce
-the same values. The simulation's `max_readings` limit does not apply; `--days`
-sets the virtual run length. Daily buckets are UTC dates, and the end date is
+It uses the configured sensor seeds, so the same config and number of days reproduce
+the same values. The simulated weather starts on the first simulated day, not on a
+calendar date, so a different `--start-date` only changes the dates. The
+simulation's `max_readings` limit does not apply; `--days` sets the virtual run length. Daily buckets are UTC dates, and the end date is
 exclusive.
 
 For ten selected readings and a window size of five, `latest.json` describes five
